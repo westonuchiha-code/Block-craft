@@ -49,7 +49,7 @@ export class Screens {
     for (const s of this.stack) {
       const el = s.el.querySelector('.prompts');
       if (!el) continue;
-      const parts = [[this.input.label('confirm'), 'Select'], ...(s.noBack ? [] : [[this.input.label('back'), 'Back']])];
+      const parts = s.prompts ? s.prompts(this.input) : [[this.input.label('confirm'), 'Select'], ...(s.noBack ? [] : [[this.input.label('back'), 'Back']])];
       el.innerHTML = parts.map(([k, v]) => `<span><b>${k}</b>${v}</span>`).join('');
     }
   }

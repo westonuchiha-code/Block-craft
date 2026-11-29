@@ -1,7 +1,7 @@
 // What a saved world holds, and how its parts are packed for storage (storage.js writes them).
 //
 // The world record: { id, version, name, seed, created, lastPlayed, time, player: { x, y, z, yaw, pitch, flying },
-//                     hotbar: [block keys], selected, blockKeys }
+//                     inventory: { counts: { itemKey: n }, hotbar: [itemKey | null] }, selected, blockKeys }
 // Only what the player changed is saved: the natural world is rebuilt from the seed. Each changed chunk is one record,
 // { blocks: Uint32Array }, one entry per changed block: its place in the chunk (blockIndex, 16 bits) and its block id (the
 // upper 16 bits). Block ids change when blocks are added to the game, so the world record keeps the list of block keys the ids
@@ -14,7 +14,7 @@ export function newWorldRecord(seed, name) {
   const now = Date.now();
   return {
     id: `w${now.toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`, version: SAVE_VERSION,
-    name, seed, created: now, lastPlayed: now, time: 0.3, player: null, hotbar: null, selected: 0, blockKeys: null,
+    name, seed, created: now, lastPlayed: now, time: 0.3, player: null, inventory: null, selected: 0, blockKeys: null,
   };
 }
 

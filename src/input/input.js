@@ -1,16 +1,20 @@
 // All input, from the keyboard and mouse or a controller, turned into the same set of actions.
 //
 // Two modes:
-//   'game'  movement, looking, and actions (jump, break, place, hotbar, pause)
-//   'menu'  navigation only: up / down / left / right / confirm / back / previous tab / next tab, with auto-repeat while held.
+//   'game'  movement, looking, and actions (jump, break, place, hotbar, inventory, pause)
+//   'menu'  navigation only: up / down / left / right / confirm / back / previous tab / next tab / inventory (closes it), with
+//           auto-repeat while held.
 //           Menus are driven with the D-pad (or left stick, or arrow keys); there is never an on-screen cursor to steer.
 //
 // The controller uses the standard layout (Xbox names):
 //   left stick  move            right stick  look            A  jump / confirm       B  back
 //   RT          break / attack  LT           place / use      LB RB  hotbar / tabs    Start  pause menu
 //   L3 (click)  sprint          R3 (click)   sneak            D-pad  menus
+//   Y           inventory       View (Back)  fly (a testing aid until survival rules arrive)
+// Keyboard: WASD move, mouse look, Space jump, left / right click break / place, 1-9 and the wheel the hotbar, Tab / E / I the
+// inventory, F fly, Esc pause.
 
-export const NAV = ['up', 'down', 'left', 'right', 'confirm', 'back', 'tabPrev', 'tabNext'];
+export const NAV = ['up', 'down', 'left', 'right', 'confirm', 'back', 'tabPrev', 'tabNext', 'inventory'];
 
 const PAD = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, BACK: 8, START: 9, L3: 10, R3: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
 const DEADZONE = 0.16;
@@ -18,7 +22,7 @@ const REPEAT_DELAY = 0.38, REPEAT_RATE = 0.085;   // seconds: hold a direction a
 
 const KEY_NAV = {
   ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
-  Enter: 'confirm', Space: 'confirm', Escape: 'back', Backspace: 'back', KeyQ: 'tabPrev', KeyE: 'tabNext',
+  Enter: 'confirm', Space: 'confirm', Escape: 'back', Backspace: 'back', KeyQ: 'tabPrev', KeyE: 'tabNext', Tab: 'inventory', KeyI: 'inventory',
 };
 
 /** Apply a round deadzone and a gentle curve, so small stick movements are fine and full tilt is full speed. */
@@ -51,7 +55,8 @@ export class Input {
 
   emptyState() {
     return { moveX: 0, moveZ: 0, lookX: 0, lookY: 0, jump: false, sprint: false, sneak: false, attack: false, use: false,
-             usePressed: false, attackPressed: false, hotbar: 0, hotbarSlot: -1, pause: false, sprintToggle: false, sneakToggle: false, fly: false };
+             usePressed: false, attackPressed: false, hotbar: 0, hotbarSlot: -1, pause: false, sprintToggle: false, sneakToggle: false, fly: false,
+             inventory: false };
   }
 
   listen() {
@@ -137,7 +142,8 @@ export class Input {
     s.hotbar = this.wheel + (btnDown(PAD.RB) ? 1 : 0) - (btnDown(PAD.LB) ? 1 : 0);
     for (let i = 1; i <= 9; i++) if (this.pressed.has(`Digit${i}`)) s.hotbarSlot = i - 1;
     s.pause = this.pressed.has('Escape') || btnDown(PAD.START);
-    s.fly = this.pressed.has('KeyF') || btnDown(PAD.Y);
+    s.fly = this.pressed.has('KeyF') || btnDown(PAD.BACK);
+    s.inventory = this.pressed.has('Tab') || this.pressed.has('KeyE') || this.pressed.has('KeyI') || btnDown(PAD.Y);
     this.state = s;
   }
 
@@ -149,6 +155,7 @@ export class Input {
     if (btnDown(PAD.B) || btnDown(PAD.START)) this.navQueue.push('back');
     if (btnDown(PAD.LB)) this.navQueue.push('tabPrev');
     if (btnDown(PAD.RB)) this.navQueue.push('tabNext');
+    if (btnDown(PAD.Y)) this.navQueue.push('inventory');
     // directions: D-pad or left stick, repeating while held
     const held = {
       up: btn(PAD.UP) || ly < -0.6, down: btn(PAD.DOWN) || ly > 0.6,
@@ -167,8 +174,8 @@ export class Input {
 
   /** Name of a button for prompts on screen, for whichever device is in use. */
   label(action) {
-    const pad = { confirm: 'A', back: 'B', tabs: 'LB / RB', jump: 'A', attack: 'RT', use: 'LT', pause: 'START', fly: 'Y' };
-    const keys = { confirm: 'ENTER', back: 'ESC', tabs: 'Q / E', jump: 'SPACE', attack: 'LEFT CLICK', use: 'RIGHT CLICK', pause: 'ESC', fly: 'F' };
+    const pad = { confirm: 'A', back: 'B', tabs: 'LB / RB', jump: 'A', attack: 'RT', use: 'LT', pause: 'START', fly: 'VIEW', inventory: 'Y', left: '◀', right: '▶' };
+    const keys = { confirm: 'ENTER', back: 'ESC', tabs: 'Q / E', jump: 'SPACE', attack: 'LEFT CLICK', use: 'RIGHT CLICK', pause: 'ESC', fly: 'F', inventory: 'TAB', left: '←', right: '→' };
     return (this.lastDevice === 'gamepad' ? pad : keys)[action] ?? action;
   }
 }

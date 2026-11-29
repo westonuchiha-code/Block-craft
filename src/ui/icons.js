@@ -2,6 +2,7 @@
 import { BLOCKS } from '../world/blocks.js';
 import { BIOMES } from '../world/biomes.js';
 import { TINT_BASE } from '../render/tiles.js';
+import { itemOf } from '../items/items.js';
 
 const cache = new Map();
 
@@ -32,6 +33,24 @@ export function blockIcon(id, tiles) {
   }
   cache.set(id, canvas);
   return copy(canvas);
+}
+
+/** @returns {HTMLCanvasElement|null} a 64 x 64 picture of an item: a block's 3D icon, or the item's own tile drawn flat */
+export function itemIcon(key, tiles) {
+  const it = itemOf(key);
+  if (!it) return null;
+  if (it.block != null) return blockIcon(it.block, tiles);
+  const id = `item:${key}`;
+  if (!cache.has(id)) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    const tile = tiles.get(it.icon);
+    if (tile) g.drawImage(tileCanvas(tile, null, 1), 0, 0, 64, 64);
+    cache.set(id, c);
+  }
+  return copy(cache.get(id));
 }
 
 function copy(src) {

@@ -34,7 +34,7 @@ function define(key, def) {
     opaque: render === 'cube',
     hardness: def.hardness ?? 1,
     light: def.light ?? 0,
-    drops: def.drops ?? key,
+    drops: def.drops === undefined ? key : def.drops,     // the item key given when it is broken (null: nothing)
   };
   BLOCKS.push(block);
   BLOCK[key] = block.id;
@@ -91,7 +91,7 @@ for (const wood of WOODS) {
 }
 
 // ---- small plants ----
-define('tall_grass', { name: 'Tall Grass', render: 'cross', textures: { all: 'tall_grass' }, tint: 'grass', solid: false, hardness: 0 });
+define('tall_grass', { name: 'Tall Grass', render: 'cross', textures: { all: 'tall_grass' }, tint: 'grass', solid: false, hardness: 0, drops: null });
 
 // ---- made things ----
 define('glass',     { name: 'Glass', render: 'glass', textures: { all: 'glass' }, hardness: 0.5 });

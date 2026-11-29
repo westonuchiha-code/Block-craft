@@ -5,6 +5,9 @@ This is the new game, phase 1 of the overhaul. It is only the foundation: a worl
 [ ] Controller: can you get round every menu with the D-pad and A / B without touching anything else? Is anything too small?
 [ ] Look speed and feel of the right stick (Settings > Controller look speed). Is the curve right?
 [ ] Day, sunset and night: night is meant to be dark but playable. Right?
+[ ] INVENTORY (new): break blocks, they go into your hotbar; place them, they are used up. Press Y for the inventory screen: move
+    with the D-pad, LB / RB for tabs, A then left / right then A to put an item on a slot. Big enough on the TV? Fly is now on
+    the View button (the small one left of the Xbox button).
 [ ] SAVING (new): Title > Play > New World. Build something, Save and Quit, close the game, start it again, Play > your world:
     is everything where you left it? Also: build, walk far away, come back (this used to lose your building).
 [ ] SHADOWS (new): walk through a forest in the morning or afternoon. Do shadows look right? Any flicker, stripes or crawling

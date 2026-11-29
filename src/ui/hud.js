@@ -1,7 +1,7 @@
 // What is drawn over the world while playing: the crosshair, the hotbar, the name of the selected item, a progress bar while
 // breaking a block, short notices, and (if wanted) the frame rate.
-import { BLOCKS } from '../world/blocks.js';
-import { blockIcon } from './icons.js';
+import { itemIcon } from './icons.js';
+import { itemOf } from '../items/items.js';
 
 export class Hud {
   constructor(root, tiles) {
@@ -18,23 +18,33 @@ export class Hud {
 
   show(on) { this.root.classList.toggle('open', on); }
 
-  /** Draw the hotbar's slots (call when its contents change). */
-  setHotbar(items, selected) {
+  /**
+   * Draw the hotbar from the inventory (call when it changes): each slot's item and how many are carried. A slot whose item has
+   * run out keeps the item, dimmed, so it fills again when more is picked up.
+   * @param {import('../items/inventory.js').Inventory} inventory
+   */
+  setHotbar(inventory, selected) {
     this.hotbarEl.innerHTML = '';
-    this.slots = items.map(id => {
+    this.slots = inventory.hotbar.map(key => {
       const slot = document.createElement('div');
       slot.className = 'slot';
-      if (id) slot.appendChild(blockIcon(id, this.tiles));
+      const icon = itemIcon(key, this.tiles);
+      if (icon) {
+        slot.appendChild(icon);
+        const n = inventory.count(key);
+        if (!n) slot.classList.add('empty');
+        if (n > 1 || !n) { const c = document.createElement('span'); c.className = 'count'; c.textContent = n; slot.appendChild(c); }
+      }
       this.hotbarEl.appendChild(slot);
       return slot;
     });
-    this.items = items;
+    this.keys = inventory.hotbar.slice();
     this.select(selected, false);
   }
 
   select(index, announce = true) {
     this.slots.forEach((s, i) => s.classList.toggle('selected', i === index));
-    if (announce) this.flash(this.itemNameEl, BLOCKS[this.items[index]]?.name ?? '', 1600);
+    if (announce) this.flash(this.itemNameEl, itemOf(this.keys[index])?.name ?? '', 1600);
   }
 
   /** Breaking progress, 0..1, or null to hide the bar. */

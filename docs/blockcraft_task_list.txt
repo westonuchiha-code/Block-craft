@@ -940,3 +940,16 @@ DONE  SAVING (rebuild, phase 3). Title > Play lists your worlds (newest first, w
       Test: tests2/save.py (place and remove blocks; walk until their chunk unloads and come back; Save and Quit; reload the page;
       load from the list: blocks, their light, position, time, slot, flying all back; delete). All 6 rebuild tests pass.
       Pictures: proof/rebuild_worlds_4k.png (the world list and the delete question at 4K).
+DONE  INVENTORY (rebuild, phase 4 begins). As in the first version: one bag with a count of each item (no limit), and the hotbar
+      is nine shortcuts into it; a new kind of item picked up goes into the first empty slot. Breaking a block gives what it drops
+      (stone: cobblestone, grass: dirt, tall grass: nothing); placing uses one. A slot whose item ran out keeps it, dimmed, with
+      a red 0, and fills again when more is picked up. New worlds start with nothing (the first version's rule). The inventory
+      is saved with the world.
+      INVENTORY SCREEN (controller first): Y opens it (keyboard Tab, E or I); tabs Blocks / Materials / Tools / Food (LB / RB);
+      a grid of items with counts (D-pad); the chosen item large on the right; the hotbar along the bottom. A on an item, then
+      left / right and A, puts it on a hotbar slot (B cancels). B or Y closes. Time stands still while it is open.
+      Fly moved from Y to the View button (keyboard F): it is a testing aid until survival rules come.
+      Code: src/items/items.js, src/items/inventory.js, src/ui/inventory.js.
+      Tests: tests2/inventory.py (new: the screen by simulated controller, hotbar filling); play.py now checks that breaking stone
+      gives a cobblestone and placing it uses it up; save.py checks the inventory is saved. All 7 rebuild tests pass.
+      Picture: proof/rebuild_inventory.png. Next: crafting (sticks, planks, torches, tools, the fishing rod).

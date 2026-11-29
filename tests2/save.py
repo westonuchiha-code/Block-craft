@@ -19,7 +19,8 @@ with sync_playwright() as p:
     mark = page.evaluate("""()=>{ const w=game.world, p=game.player, x=Math.floor(p.x), z=Math.floor(p.z), y=150, g=w.generator;
         for(let k=0;k<3;k++) w.setBlock(x+k,y,z,BLOCK.glowstone); w.setBlock(x,y+2,z,BLOCK.stone);
         const h=g.column(x+5,z+5).h; w.setBlock(x+5,h,z+5,BLOCK.air);
-        game.player.x+=2.5; game.player.flying=true; game.time=0.6; game.selected=4; return [x,y,z,h]; }""")
+        game.player.x+=2.5; game.player.flying=true; game.time=0.6; game.selected=4;
+        game.inventory.add('oak_log', 7); game.inventory.add('torch', 3); game.inventory.assign(5, 'torch'); return [x,y,z,h]; }""")
     x, y, z, h = mark
     check = f"""()=>{{ const w=game.world; return [w.getBlock({x},{y},{z})===BLOCK.glowstone, w.getBlock({x}+2,{y},{z})===BLOCK.glowstone,
         w.getBlock({x},{y}+2,{z})===BLOCK.stone, w.getBlock({x}+5,{h},{z}+5)===BLOCK.air, (w.lighting.get({x},{y}+1,{z})&15)===14]; }}"""
@@ -42,6 +43,7 @@ with sync_playwright() as p:
     page.evaluate("()=>{ game.input.update = ()=>{}; game.input.state = game.input.emptyState(); }")
     wait(page, f"()=>!!game.world.getChunk(Math.floor({x}/16)+1, Math.floor({z}/16)) && !!game.world.getChunk(Math.floor(({x}+5)/16), Math.floor(({z}+5)/16))")
     r['after loading'] = page.evaluate(check)
+    r['inventory'] = page.evaluate("()=>[game.inventory.count('oak_log'), game.inventory.count('torch'), game.inventory.hotbar[5], game.inventory.count('dirt')>0 || game.inventory.count('stone')>=0]")
     r['player, time, slot'] = page.evaluate(f"()=>[+(game.player.x-({x})).toFixed(1), Math.round(game.player.y), +game.time.toFixed(2), game.selected, game.player.flying]")
     # delete it
     page.evaluate("async ()=>{ game.quitToTitle(); await game.saving; await game.openWorlds(); }")
@@ -54,7 +56,7 @@ with sync_playwright() as p:
     print(r)
     ok = (all(r['placed']) and r['unloaded'] and all(r['after coming back']) and r['list'] == ['New World', 'New World'] and r['loaded']
           and all(r['after loading']) and r['player, time, slot'][0] == 2.5 and r['player, time, slot'][2] >= 0.6 and r['player, time, slot'][3] == 4
-          and r['player, time, slot'][4] is True and r['list after delete'] == ['New World'] and not errors)
+          and r['player, time, slot'][4] is True and r['inventory'][:3] == [7, 3, 'torch'] and r['list after delete'] == ['New World'] and not errors)
     print('errors', errors[:3])
     print('SAVE OK' if ok else 'SAVE FAIL')
     b.close()

@@ -12,6 +12,9 @@ import { raycast } from './player/raycast.js';
 import { Input } from './input/input.js';
 import { Screens } from './ui/screens.js';
 import { Hud } from './ui/hud.js';
+import { InventoryScreen } from './ui/inventory.js';
+import { Inventory } from './items/inventory.js';
+import { itemOf } from './items/items.js';
 import { loadSettings, saveSettings, settingChanged } from './settings.js';
 import { listWorlds, loadChunks, saveWorld, deleteWorld } from './save/storage.js';
 import { newWorldRecord, currentBlockKeys, packChunk, unpackChunks } from './save/saves.js';
@@ -22,8 +25,6 @@ const PHYSICS_STEP = 1 / 120;
 const BREAK_SPEEDUP = 3;                        // until tools are back, everything breaks three times faster than by bare hand
 const AUTOSAVE_SECONDS = 30;
 
-// Until the inventory is rebuilt, the hotbar holds a fixed set of blocks to build with.
-const STARTING_HOTBAR = [BLOCK.grass, BLOCK.dirt, BLOCK.stone, BLOCK.cobblestone, BLOCK.oak_planks, BLOCK.oak_log, BLOCK.glass, BLOCK.glowstone, BLOCK.torch];
 
 /** "World 1", "World 2", ...: the first number not already taken. */
 function nextWorldName(worlds) {
@@ -49,8 +50,8 @@ class Game {
     this.sinceSave = 0;
     this.saving = Promise.resolve();
     this.time = 0.3;                            // time of day: 0.25 is noon, 0.75 midnight
-    this.hotbar = STARTING_HOTBAR.slice();
-    this.selected = 0;
+    this.inventory = new Inventory();
+    this.selected = 0;                          // the hotbar slot in hand
     this.breaking = null;                       // { x, y, z, progress } while a block is being broken
     this.placeTimer = 0;
     this.frames = { count: 0, since: performance.now(), fps: 0 };
@@ -143,6 +144,18 @@ class Game {
     }));
   }
 
+  /** The inventory screen over the world (the world keeps being drawn; time stands still while it is open). */
+  openInventory() {
+    this.state = 'inventory';
+    this.hud.show(false);
+    this.input.setMode('menu');
+    this.breaking = null; this.hud.setBreaking(null);
+    document.body.classList.remove('playing');
+    this.screens.push(new InventoryScreen(this.screens, this.inventory, {
+      tiles: this.renderer.textures.tiles, selected: this.selected, onClose: () => this.resume(),
+    }));
+  }
+
   resume() {
     this.screens.closeAll();
     this.hud.show(true);
@@ -191,18 +204,19 @@ class Game {
     this.player = new Player(spawn.x, spawn.y, spawn.z);
     if (saved) Object.assign(this.player, { yaw: saved.yaw, pitch: saved.pitch, flying: saved.flying });
     this.time = record.time ?? 0.3;
-    this.hotbar = record.hotbar ? record.hotbar.map(k => BLOCK[k] ?? BLOCK.air) : STARTING_HOTBAR.slice();
+    this.inventory = Inventory.from(record.inventory);       // a new world starts with nothing, as in the first version
+    this.inventory.onChange = () => this.hud.setHotbar(this.inventory, this.selected);
     this.selected = record.selected ?? 0;
     this.sinceSave = 0;
     this.screens.closeAll();
     this.loading = this.screens.loadingScreen('Building the world…');
     this.screens.push(this.loading);
     this.state = 'loading';
-    this.hud.setHotbar(this.hotbar, this.selected);
+    this.hud.setHotbar(this.inventory, this.selected);
   }
 
   /**
-   * Save the world: its record (where the player is, the time, the hotbar) and every chunk changed since the last save.
+   * Save the world: its record (where the player is, the time, the inventory) and every chunk changed since the last save.
    * Everything is gathered at once, so the world can be closed straight after; the writing finishes in the background.
    * @returns {Promise<void>}
    */
@@ -211,7 +225,7 @@ class Game {
     const p = this.player, w = this.world;
     Object.assign(this.record, {
       lastPlayed: Date.now(), time: this.time, selected: this.selected, blockKeys: currentBlockKeys(),
-      hotbar: this.hotbar.map(id => BLOCKS[id].key),
+      inventory: this.inventory.toJSON(),
       player: p ? { x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, flying: p.flying } : null,
     });
     const chunks = [...w.unsaved].map(key => [key, packChunk(w.changes.get(key))]);
@@ -267,6 +281,7 @@ class Game {
   updatePlaying(dt) {
     const s = this.input.state;
     if (s.pause) { this.pause(); return; }
+    if (s.inventory) { this.openInventory(); return; }
     this.time = (this.time + dt / DAY_LENGTH_SECONDS) % 1;
     this.sinceSave += dt;
     if (this.sinceSave >= AUTOSAVE_SECONDS) this.saveNow();
@@ -278,7 +293,8 @@ class Game {
 
     // hotbar
     if (s.hotbar || s.hotbarSlot >= 0) {
-      this.selected = s.hotbarSlot >= 0 ? s.hotbarSlot : (this.selected + s.hotbar + this.hotbar.length * 4) % this.hotbar.length;
+      const n = this.inventory.hotbar.length;
+      this.selected = s.hotbarSlot >= 0 ? s.hotbarSlot : (this.selected + s.hotbar + n * 4) % n;
       this.hud.select(this.selected);
     }
 
@@ -299,11 +315,18 @@ class Game {
     this.breaking.progress += hardness > 0 ? dt / hardness : 1;
     this.hud.setBreaking(Math.min(1, this.breaking.progress));
     if (this.breaking.progress >= 1) {
-      this.world.setBlock(t.x, t.y, t.z, BLOCK.air);
-      if (this.world.getBlock(t.x, t.y + 1, t.z) === BLOCK.torch) this.world.setBlock(t.x, t.y + 1, t.z, BLOCK.air);   // it stood on this
+      this.breakBlock(t.x, t.y, t.z);
+      if (this.world.getBlock(t.x, t.y + 1, t.z) === BLOCK.torch) this.breakBlock(t.x, t.y + 1, t.z);   // it stood on this
       this.breaking = null;
       this.hud.setBreaking(null);
     }
+  }
+
+  /** Break a block: it goes, and what it drops goes into the inventory. */
+  breakBlock(x, y, z) {
+    const drop = BLOCKS[this.world.getBlock(x, y, z)].drops;
+    this.world.setBlock(x, y, z, BLOCK.air);
+    if (drop) this.inventory.add(drop);
   }
 
   /** Press (or hold) use to place the selected block against the face being pointed at. */
@@ -314,13 +337,16 @@ class Game {
     this.placeTimer = PLACE_REPEAT;
     const t = this.target;
     if (!t) return;
-    const x = t.x + t.nx, y = t.y + t.ny, z = t.z + t.nz, id = this.hotbar[this.selected];
+    const key = this.inventory.hotbar[this.selected], it = itemOf(key);
+    if (!it || it.block == null || !this.inventory.has(key)) return;              // nothing placeable in hand
+    const x = t.x + t.nx, y = t.y + t.ny, z = t.z + t.nz, id = it.block;
     const here = this.world.getBlock(x, y, z);
     if (here !== BLOCK.air && here !== BLOCK.water && here !== BLOCK.tall_grass) return;
     if (id === BLOCK.torch) {
       if (t.ny !== 1 || !IS_SOLID[t.id]) return;                  // torches stand on top of solid blocks (wall torches come later)
     } else if (this.player.overlaps(x, y, z)) return;
     this.world.setBlock(x, y, z, id);
+    this.inventory.take(key);
   }
 
   countFrame(now) {

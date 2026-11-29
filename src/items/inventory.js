@@ -1,5 +1,5 @@
 // The player's inventory: one bag holding a count of each item (no limit, as in the first version), and the hotbar: nine
-// shortcuts to items in the bag. A new kind of block, tool or food picked up goes into the first empty hotbar slot (materials
+// shortcuts to items in the bag. A new kind of block, tool or food picked up goes into the first empty hotbar slot (materials and armour
 // such as sticks and coal are not held in the hand, so they stay in the bag unless put on the hotbar by hand).
 import { ITEMS } from './items.js';
 
@@ -11,21 +11,23 @@ export class Inventory {
     this.counts = new Map();
     /** @type {(string|null)[]} item keys */
     this.hotbar = new Array(HOTBAR_SIZE).fill(null);
-    /** @type {Map<string, number[]>} for tools: the uses left on each one carried (the first is the one in use) */
+    /** @type {Map<string, number[]>} for tools and armour: the uses left on each one carried (the first is the one in use) */
     this.wear = new Map();
+    /** Armour being worn: head, chest, legs, feet: { key, uses } or null. */
+    this.worn = [null, null, null, null];
     this.onChange = null;                         // called after any change (the HUD redraws)
   }
 
   /** Uses left on the tool of this kind in use (the first one), and its full number of uses; null if not a tool or none carried. */
   usesLeft(key) {
-    const t = ITEMS[key]?.tool;
-    if (!t?.durability || !this.has(key)) return null;
-    return [this.uses(key)[0], t.durability];
+    const full = durability(key);
+    if (!full || !this.has(key)) return null;
+    return [this.uses(key)[0], full];
   }
 
   /** The uses-left list for a tool, kept as long as the count. */
   uses(key) {
-    const full = ITEMS[key].tool.durability, list = this.wear.get(key) ?? [];
+    const full = durability(key), list = this.wear.get(key) ?? [];
     while (list.length < this.count(key)) list.push(full);
     list.length = this.count(key);
     this.wear.set(key, list);
@@ -34,7 +36,7 @@ export class Inventory {
 
   /** Wear the tool in use by one; when it runs out it breaks (one fewer carried). Returns true if it broke. */
   wearOut(key) {
-    if (!ITEMS[key]?.tool?.durability || !this.has(key)) return false;
+    if (!durability(key) || !this.has(key)) return false;
     const list = this.uses(key);
     if (--list[0] > 0) { this.onChange?.(); return false; }
     list.shift();
@@ -48,7 +50,7 @@ export class Inventory {
   add(key, n = 1) {
     if (!ITEMS[key] || n <= 0) return;
     this.counts.set(key, this.count(key) + n);
-    if (ITEMS[key].kind !== 'material' && !this.hotbar.includes(key)) {
+    if (['block', 'tool', 'food'].includes(ITEMS[key].kind) && !this.hotbar.includes(key)) {
       const empty = this.hotbar.indexOf(null);
       if (empty !== -1) this.hotbar[empty] = key;
     }
@@ -78,14 +80,46 @@ export class Inventory {
     return Object.values(ITEMS).filter(i => this.count(i.key) > 0 && (!kind || i.kind === kind)).map(i => i.key);
   }
 
-  toJSON() { return { counts: Object.fromEntries(this.counts), hotbar: this.hotbar, wear: Object.fromEntries(this.wear) }; }
+  // ---- armour ----
+
+  /** Put on a piece of armour from the bag (whatever was in that slot goes back into the bag, keeping its wear). */
+  putOn(key) {
+    const a = ITEMS[key]?.armour;
+    if (!a || !this.has(key)) return false;
+    const uses = this.uses(key)[0];
+    this.wear.get(key).shift();
+    this.counts.set(key, this.count(key) - 1);
+    if (!this.count(key)) this.counts.delete(key);
+    const old = this.worn[a.slot];
+    this.worn[a.slot] = { key, uses };
+    if (old) { this.counts.set(old.key, this.count(old.key) + 1); this.wear.set(old.key, [old.uses, ...(this.wear.get(old.key) ?? [])]); }
+    this.onChange?.();
+    return true;
+  }
+
+  /** Protection points of everything worn. */
+  get armourPoints() { return this.worn.reduce((n, w) => n + (w ? ITEMS[w.key].armour.points : 0), 0); }
+
+  /** A blow landed: every worn piece wears by one. Returns the names of any that broke. */
+  armourHit() {
+    const broke = [];
+    this.worn.forEach((w, i) => { if (w && --w.uses <= 0) { broke.push(ITEMS[w.key].name); this.worn[i] = null; } });
+    this.onChange?.();
+    return broke;
+  }
+
+  toJSON() { return { counts: Object.fromEntries(this.counts), hotbar: this.hotbar, wear: Object.fromEntries(this.wear), worn: this.worn }; }
 
   /** From a save (unknown items, e.g. from an older version, are left out). */
   static from(saved) {
     const inv = new Inventory();
     for (const [key, n] of Object.entries(saved?.counts ?? {})) if (ITEMS[key] && n > 0) inv.counts.set(key, n);
     (saved?.hotbar ?? []).slice(0, HOTBAR_SIZE).forEach((key, i) => { inv.hotbar[i] = ITEMS[key] ? key : null; });
-    for (const [key, list] of Object.entries(saved?.wear ?? {})) if (ITEMS[key]?.tool) inv.wear.set(key, list.slice());
+    for (const [key, list] of Object.entries(saved?.wear ?? {})) if (durability(key)) inv.wear.set(key, list.slice());
+    (saved?.worn ?? []).forEach((w, i) => { if (w && ITEMS[w.key]?.armour) inv.worn[i] = { ...w }; });
     return inv;
   }
 }
+
+/** How many uses a new one of this item has (tools and armour), or 0. */
+const durability = key => ITEMS[key]?.tool?.durability ?? ITEMS[key]?.armour?.durability ?? 0;

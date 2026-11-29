@@ -13,7 +13,7 @@ with sync_playwright() as p:
     make = """(key)=>{ const s=game.screens.active; let i=s.recipes.findIndex(r=>r.out[0]===key); while(s.focus<i) s.nav('down'); while(s.focus>i) s.nav('up'); s.nav('confirm'); return document.querySelector('.inv-detail .needs')?.textContent; }"""
     count = "(k)=>game.inventory.count(k)"
     r = {}
-    page.evaluate("()=>{ game.openInventory(); game.screens.active.tab=4; game.screens.active.render(); }")   # the Crafting tab
+    page.evaluate("()=>{ game.openInventory(); const s=game.screens.active; while(!s.crafting) s.nav('tabNext'); }")   # the Crafting tab
     r['away: needs'] = page.evaluate(make, 'grilled_trout')
     r['away: grilled'] = page.evaluate(count, 'grilled_trout')
     page.evaluate(make, 'cooking_table')
@@ -21,7 +21,7 @@ with sync_playwright() as p:
     page.evaluate("()=>game.screens.active.close()")
     # set it down beside the player, and open the inventory again
     page.evaluate("()=>{ const p=game.player; game.world.setBlock(Math.floor(p.x)+2, Math.floor(p.y), Math.floor(p.z), BLOCK.cooking_table); game.inventory.take('cooking_table'); }")
-    page.evaluate("()=>{ game.openInventory(); game.screens.active.tab=4; game.screens.active.render(); }")
+    page.evaluate("()=>{ game.openInventory(); const s=game.screens.active; while(!s.crafting) s.nav('tabNext'); }")
     r['stations'] = page.evaluate("()=>[...game.screens.active.stations]")
     r['near: says'] = page.evaluate(make, 'grilled_trout')
     page.screenshot(path=S + 'cooking.png')

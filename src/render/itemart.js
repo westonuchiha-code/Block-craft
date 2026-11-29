@@ -5,6 +5,7 @@
 //   D T  stick shadow / light      d M L  head dark / mid / light      O  outline      G  guard      P  pommel      .  clear
 import { Tile } from './tiles.js';
 import { FISH } from '../items/fish.js';
+import { ARMOUR_MATERIALS } from '../items/items.js';
 
 export const TOOL_ART = {
   pickaxe: [
@@ -157,6 +158,34 @@ export function buildItemTiles(add) {
   { const t = blank(), shape = ['....######....', '..##########..', '.############.', '##############', '.############.', '.############.', '##############', '.############.', '..##########..', '...########...'];
     shape.forEach((row, y) => [...row].forEach((c, x) => { if (c === '#') t.set(x + 1, y + 3, (x * 5 + y * 3) % 7 === 0 ? [120, 76, 40] : [150, 98, 56]); }));
     add('item_leather', t); }
+
+  // ingots: a bar seen from above at a slant, light on top, darker on the near face
+  for (const metal of ['iron', 'mithril', 'adamantite']) {
+    const [light, mid, dark] = TOOL_MATERIALS[metal], t = blank();
+    for (let y = 5; y <= 11; y++) for (let x = 2; x <= 13; x++) {
+      const topFace = y <= 7, inset = topFace ? 8 - y : 0;
+      if (x < 2 + inset || x > 13 - inset) continue;
+      t.set(x, y, topFace ? (y === 5 ? light : mid) : (y === 11 ? [30, 30, 34] : dark));
+    }
+    t.set(4, 6, [255, 255, 255]);
+    add(`item_${metal}_ingot`, t);
+  }
+  // armour: a helm, a chest piece, leggings and boots, each in its material's colour
+  const ARMOUR_ART = {
+    head: ['................', '................', '................', '.....######.....', '...##########...', '..############..', '..############..', '..###......###..', '..##........##..', '..##........##..', '..##........##..', '................'],
+    chest: ['................', '..####....####..', '.######..######.', '.##############.', '.##############.', '..############..', '...##########...', '...##########...', '...##########...', '...##########...', '...##########...', '....########....'],
+    legs: ['................', '................', '...##########...', '...##########...', '...####..####...', '...###....###...', '...###....###...', '...###....###...', '...###....###...', '...###....###...', '...###....###...', '................'],
+    feet: ['................', '................', '................', '................', '................', '...###....###...', '...###....###...', '...###....###...', '..####...####...', '.#####..#####...', '.#####..#####...', '................'],
+  };
+  for (const [material, m] of Object.entries(ARMOUR_MATERIALS)) for (const [slot, art] of Object.entries(ARMOUR_ART)) {
+    const t = blank(), c = m.colour, shade = k => c.map(v => Math.min(255, Math.round(v * k)));
+    art.forEach((row, y) => [...row].forEach((ch, x) => {
+      if (ch !== '#') return;
+      const edge = art[y - 1]?.[x] !== '#' || row[x - 1] !== '#';
+      t.set(x, y + 2, edge ? shade(1.25) : (x + y) % 4 === 0 ? shade(0.8) : c);
+    }));
+    add(`item_armour_${material}_${slot}`, t);
+  }
 
   // a bone: a diagonal shaft with knobbly ends
   { const t = blank();

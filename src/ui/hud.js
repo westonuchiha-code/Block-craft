@@ -68,7 +68,7 @@ export class Hud {
    * Hearts, food and (under water) air bubbles above the hotbar. Each icon is a point pair: full, half or empty.
    * @param {import('../play/vitals.js').Vitals} v
    */
-  setVitals(v, airSeconds) {
+  setVitals(v, airSeconds, armourPoints = 0) {
     const row = (el, value, kind, count = 10) => {
       const key = `${kind}:${value}`;
       if (el.dataset.key === key) return;
@@ -76,12 +76,15 @@ export class Hud {
       el.innerHTML = '';
       for (let i = 0; i < count; i++) {
         const left = value - i * 2, img = document.createElement('img');
-        img.src = vitalIcon(kind, left >= 2 ? 'full' : left === 1 ? 'half' : 'empty');
+        img.src = vitalIcon(kind, left >= 2 ? 'full' : left >= 1 ? 'half' : 'empty');
         el.appendChild(img);
       }
     };
     const root = this.root.querySelector('#vitals');
-    row(root.querySelector('.hearts'), v.health, 'heart');
+    row(root.querySelector('.hearts'), Math.ceil(v.health), 'heart');
+    const armour = root.querySelector('.armour');
+    if (armourPoints > 0) row(armour, armourPoints, 'armour');
+    else if (armour.dataset.key !== 'none') { armour.innerHTML = ''; armour.dataset.key = 'none'; }
     row(root.querySelector('.food'), v.food, 'food');
     const air = root.querySelector('.air');
     if (v.air < airSeconds) row(air, Math.ceil((v.air / airSeconds) * 20), 'bubble');
@@ -117,10 +120,11 @@ const ICON_ART = {
   heart: ['.##...##.', '#RR#.#RR#', '#RWRRRRR#', '#RRRRRRR#', '.#RRRRR#.', '..#RRR#..', '...#R#...', '....#....', '.........'],
   food:  ['......WW.', '.....WWWW', '....#WW#.', '..##MM#..', '.#MMLMM#.', '#MMLMMM#.', '#MMMMMM#.', '.#MMMM#..', '..####...'],
   bubble: ['..####...', '.#WBBB#..', '#WBBBBB#.', '#BBBBBB#.', '#BBBBBB#.', '#BBBBBB#.', '.#BBBB#..', '..####...', '.........'],
+  armour: ['.##...##.', '#AA###AA#', '#AWAAAAA#', '#AAAAAAA#', '.#AAAAA#.', '.#AAAAA#.', '.#AAAAA#.', '..#####..', '.........'],
 };
 const ICON_COLOURS = {
   heart: { R: [214, 40, 40], W: [255, 200, 200] }, food: { M: [170, 96, 50], L: [214, 140, 80], W: [240, 236, 224] },
-  bubble: { B: [90, 160, 230], W: [230, 245, 255] },
+  bubble: { B: [90, 160, 230], W: [230, 245, 255] }, armour: { A: [196, 198, 206], W: [250, 250, 255] },
 };
 const iconCache = new Map();
 /** A data URL for a heart, food or bubble icon: full, half (the left half filled) or empty (just the outline). */

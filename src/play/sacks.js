@@ -39,6 +39,9 @@ export class Sacks {
 
   /** Put everything the inventory holds into a new sack at this spot (the hotbar keeps its layout, ready to fill again). */
   drop(x, y, z, inventory) {
+    // worn armour goes in the sack too
+    for (const w of inventory.worn) if (w) { inventory.counts.set(w.key, (inventory.counts.get(w.key) ?? 0) + 1); inventory.wear.set(w.key, [w.uses, ...(inventory.wear.get(w.key) ?? [])]); }
+    inventory.worn = [null, null, null, null];
     if (!inventory.counts.size) return false;
     this.add({ x, y: Math.max(1, y + 0.5), z, counts: Object.fromEntries(inventory.counts), wear: Object.fromEntries(inventory.wear) });
     inventory.counts.clear();

@@ -362,7 +362,7 @@ class Game {
     this.vitals.tick(dt, { y: p.y, onGround: p.onGround, inWater: p.inWater, headUnder, flying: p.flying, sprinting: p.sprinting,
       moved: p.walked - (this.lastWalked ?? p.walked), jumps: p.jumps - (this.lastJumps ?? p.jumps) });
     this.lastWalked = p.walked; this.lastJumps = p.jumps;
-    this.hud.setVitals(this.vitals, AIR_SECONDS);
+    this.hud.setVitals(this.vitals, AIR_SECONDS, this.inventory.armourPoints);
     const daylight = this.renderer.materials.uniforms.daylight.value;
     if (this.sacks.update(dt, p, this.inventory, 0.3 + 0.7 * daylight)) this.hud.toast('You got your belongings back', 3000);
     if (this.vitals.dead) { this.die(); return true; }
@@ -375,7 +375,10 @@ class Game {
     p.dead = this.vitals.dead;                                    // (hostile creatures leave the dead alone)
     const light = (x, y, z) => { const l = this.renderer.lightAt(x, y, z); return Math.max(l.sky, l.glow); };
     for (const e of this.creatures.update(dt, this.world, p, daylight, light)) {
-      this.vitals.hurt(e.bite);
+      // armour turns away 4% of a blow per protection point, at most 80% (it does not help against falls, drowning or hunger)
+      const cut = Math.min(0.8, this.inventory.armourPoints * 0.04);
+      this.vitals.hurt(cut > 0 ? Math.max(0.5, Math.round(e.bite * (1 - cut) * 2) / 2) : e.bite);
+      for (const name of this.inventory.armourHit()) this.hud.toast(`Your ${name} broke`, 2500);
       const dx = p.x - e.from.x, dz = p.z - e.from.z, d = Math.hypot(dx, dz) || 1;
       p.vx += dx / d * 5; p.vz += dz / d * 5; p.vy = Math.max(p.vy, 4);                  // knocked back a little
     }
@@ -438,11 +441,38 @@ class Game {
     this.saveNow();
   }
 
+  /**
+   * Use a bed: it becomes where you wake after dying; and at night, if no monster is near, you sleep until dawn (the view fades
+   * to black and back).
+   */
+  sleep(bed) {
+    this.record.bed = [bed.x, bed.y, bed.z];
+    const night = this.renderer.materials.uniforms.daylight.value < 0.35;
+    const p = this.player;
+    const danger = this.creatures.list.some(c => c.k.aggro && Math.hypot(c.x - p.x, c.y - p.y, c.z - p.z) < 10);
+    if (!night) { this.hud.toast('You can only sleep at night. You will wake here if you die.', 3500); return; }
+    if (danger) { this.hud.toast('You cannot sleep now: there are monsters nearby', 3000); return; }
+    const veil = document.getElementById('sleep');
+    veil.classList.add('on');
+    this.state = 'sleeping';
+    setTimeout(() => {
+      this.time = 0.02;                                                            // just after sunrise
+      for (const c of this.creatures.list.slice()) if (c.k.night) this.creatures.remove(c);
+      veil.classList.remove('on');
+      this.state = 'playing';
+      this.hud.toast('You slept until morning. You will wake here if you die.', 3500);
+      this.saveNow();
+    }, 1400);
+  }
+
   /** Back to life at the world's spawn point, with full health and food (the land there loads first). */
   respawn() {
     this.vitals.reset();
     this.vitals.onHurt = () => this.hud.flashHurt();
-    const spawn = this.world.findSpawn(), p = this.player;
+    const bed = this.record.bed, p = this.player;
+    const inBed = bed && this.world.getBlock(bed[0], bed[1], bed[2]) === BLOCK.bed;     // (only if the bed is still there)
+    const spawn = inBed ? { x: bed[0] + 0.5, y: bed[1] + 1, z: bed[2] + 0.5 } : this.world.findSpawn();
+    if (bed && !inBed) this.record.bed = null;
     Object.assign(p, { x: spawn.x, y: spawn.y, z: spawn.z, vx: 0, vy: 0, vz: 0, flying: false });
     this.screens.closeAll();
     this.loading = this.screens.loadingScreen('Waking up…');
@@ -537,6 +567,7 @@ class Game {
     this.placeTimer = PLACE_REPEAT;
     const t = this.target;
     if (!t) return;
+    if (t.id === BLOCK.bed && s.usePressed) { this.sleep(t); return; }            // use on a bed: sleep, not place
     const key = this.inventory.hotbar[this.selected], it = itemOf(key);
     if (!it || it.block == null || !this.inventory.has(key)) return;              // nothing placeable in hand
     const x = t.x + t.nx, y = t.y + t.ny, z = t.z + t.nz, id = it.block;

@@ -331,6 +331,37 @@ export function buildTiles() {
     for (let x = 5; x < 11; x++) side.set(x, 4, [150, 150, 160]);             // the handle
     add('cooking_table_side', side); }
 
+  // FURNACE: cobblestone with a smoke hole on top and an arched fire mouth glowing orange on the side
+  { const rim = tiles.get('cobblestone'), top = rim.copy();
+    for (let y = 5; y < 11; y++) for (let x = 5; x < 11; x++) top.set(x, y, (x === 5 || x === 10 || y === 5 || y === 10) ? [70, 70, 74] : [26, 24, 24]);
+    add('furnace_top', top);
+    const side = rim.copy();
+    for (let y = 7; y < 14; y++) for (let x = 4; x < 12; x++) {
+      const arch = y === 7 && (x === 4 || x === 11);
+      if (arch) continue;
+      const edge = y === 7 || x === 4 || x === 11 || y === 13;
+      side.set(x, y, edge ? [56, 56, 60] : y > 10 ? [240, 150, 40] : y > 9 ? [200, 90, 30] : [40, 30, 28]);
+    }
+    for (let x = 3; x < 13; x++) side.set(x, 5, [88, 88, 94]);                // a stone lintel
+    add('furnace_side', side); }
+
+  // BED: from above, a red woollen blanket with a white pillow at the head (the top of the picture); from the side, the
+  // mattress and blanket over a wooden frame (the box shows the lower 9 rows)
+  { const top = new Tile();
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const pillow = y >= 1 && y <= 4 && x >= 2 && x <= 13, edge = x === 0 || x === 15 || y === 0 || y === 15;
+      top.set(x, y, edge ? [120, 84, 50] : pillow ? (y === 1 ? [250, 250, 248] : [232, 230, 226]) : y === 5 ? [236, 232, 220]
+        : ((x + y) % 4 === 0 ? [150, 36, 36] : [176, 44, 44]));
+    }
+    add('bed_top', top);
+    const side = new Tile();
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      side.set(x, y, y >= 13 ? ((x < 2 || x > 13) ? [96, 66, 38] : [120, 84, 50])   // legs and frame
+        : y >= 10 ? [236, 232, 220] : y >= 7 ? ((x + y) % 4 === 0 ? [150, 36, 36] : [176, 44, 44]) : [0, 0, 0]);
+      if (y < 7) side.hole(x, y);
+    }
+    add('bed_side', side); }
+
   // GLASS: pale blue with a bright frame and two diagonal glints; mostly see-through
   { const t = new Tile();
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) t.set(x, y, [200, 228, 240], 0);

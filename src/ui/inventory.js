@@ -74,7 +74,9 @@ export class InventoryScreen {
       else if (action === 'right' && this.focus % COLUMNS < COLUMNS - 1 && this.focus + 1 < n) this.focus++;
       else if (action === 'up' && this.focus >= COLUMNS) this.focus -= COLUMNS;
       else if (action === 'down' && this.focus + COLUMNS < n) this.focus += COLUMNS;
-      else if (action === 'confirm' && n) {
+      else if (action === 'confirm' && n && TABS[this.tab].kind === 'armour') {
+        this.inventory.putOn(items[this.focus]);                     // armour is worn, not put on the hotbar
+      } else if (action === 'confirm' && n) {
         this.assigning = true;
         const on = this.inventory.hotbar.indexOf(items[this.focus]);
         if (on !== -1) this.slot = on;
@@ -117,9 +119,28 @@ export class InventoryScreen {
       detail.querySelector('.name').textContent = it.name;
       const uses = this.inventory.usesLeft(key);
       detail.querySelector('.sub').textContent = `${this.inventory.count(key)} carried${uses ? `  ·  ${uses[0]} of ${uses[1]} uses left` : ''}`;
+      if (it.armour) detail.insertAdjacentHTML('beforeend', `<div class="sub">${it.armour.points} protection</div>`);
     }
+    if (TABS[this.tab].kind === 'armour') this.renderWorn(detail);
 
     this.renderHotbar();
+  }
+
+  /** What is being worn (on the Armour tab): the four slots and the total protection. */
+  renderWorn(detail) {
+    const box = document.createElement('div');
+    box.className = 'worn';
+    box.innerHTML = `<div class="sub">Wearing  ·  ${this.inventory.armourPoints} protection</div><div class="worn-slots"></div>`;
+    const slots = box.querySelector('.worn-slots');
+    this.inventory.worn.forEach(w => {
+      const slot = document.createElement('div');
+      slot.className = 'slot';
+      const icon = w && itemIcon(w.key, this.tiles);
+      if (icon) slot.appendChild(icon);
+      if (w) slot.appendChild(wearBar(w.uses / itemOf(w.key).armour.durability));
+      slots.appendChild(slot);
+    });
+    detail.appendChild(box);
   }
 
   /** The Crafting tab: recipe rows (picture, name, how many it makes; dim if it cannot be made now) and what the chosen one needs. */
@@ -183,6 +204,6 @@ export class InventoryScreen {
   prompts(input) {
     if (this.crafting) return [[input.label('confirm'), 'Make'], [input.label('tabs'), 'Tabs'], [input.label('back'), 'Close']];
     if (this.assigning) return [[`${input.label('left')} ${input.label('right')}`, 'Choose a slot'], [input.label('confirm'), 'Put it here'], [input.label('back'), 'Cancel']];
-    return [[input.label('confirm'), 'Put on hotbar'], [input.label('tabs'), 'Tabs'], [input.label('back'), 'Close']];
+    return [[input.label('confirm'), TABS[this.tab].kind === 'armour' ? 'Wear' : 'Put on hotbar'], [input.label('tabs'), 'Tabs'], [input.label('back'), 'Close']];
   }
 }

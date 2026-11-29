@@ -2,7 +2,7 @@
 // no grid to arrange. Ingredients are item keys, or a group ('any_planks', 'any_log') that any wood of that kind fills.
 // A recipe with a station can only be made within reach of that block (STATION_REACH blocks): cooking needs a cooking table.
 import { WOODS } from '../world/blocks.js';
-import { ITEMS } from './items.js';
+import { ITEMS, TOOL_TIERS, ARMOUR_MATERIALS, ARMOUR_SLOTS } from './items.js';
 import { FISH } from './fish.js';
 
 export const STATION_REACH = 4;
@@ -25,6 +25,19 @@ export const RECIPES = [
   { out: ['fishing_rod', 1], ing: { stick: 3, string: 2 } },
   ...TOOLS.map(([type, head, sticks]) => ({ out: [`wooden_${type}`, 1], ing: { any_planks: head, stick: sticks } })),
   ...TOOLS.map(([type, head, sticks]) => ({ out: [`stone_${type}`, 1], ing: { cobblestone: head, stick: sticks } })),
+  ...['iron', 'mithril', 'adamantite'].flatMap(metal => TOOLS.map(([type, head, sticks]) => ({ out: [`${metal}_${type}`, 1], ing: { [`${metal}_ingot`]: head, stick: sticks } }))),
+  // armour: 5 for a helm, 8 a chest piece, 7 leggings, 4 boots (the first version's amounts)
+  ...Object.entries(ARMOUR_MATERIALS).flatMap(([material, m]) => ARMOUR_SLOTS.map((slot, i) => ({ out: [`${material}_${slot}`, 1], ing: { [m.made]: [5, 8, 7, 4][i] } }))),
+  { out: ['furnace', 1], ing: { cobblestone: 8 } },
+  { out: ['bed', 1], ing: { any_planks: 3, plant_fibre: 3 } },                      // a straw mattress on a wooden frame
+  // at the furnace: coal (or two planks) is the fuel (the first version's recipes)
+  { out: ['iron_ingot', 1], ing: { iron_ore: 1, coal: 1 }, station: 'furnace' },
+  { out: ['mithril_ingot', 1], ing: { mithril_ore: 1, coal: 2 }, station: 'furnace' },
+  { out: ['adamantite_ingot', 1], ing: { adamantite_ore: 1, coal: 3 }, station: 'furnace' },
+  { out: ['glass', 4], ing: { sand: 4, coal: 1 }, station: 'furnace' },
+  { out: ['stone', 4], ing: { cobblestone: 4, coal: 1 }, station: 'furnace' },
+  { out: ['glass', 4], ing: { sand: 4, any_planks: 2 }, station: 'furnace' },
+  { out: ['stone', 4], ing: { cobblestone: 4, any_planks: 2 }, station: 'furnace' },
   { out: ['sandstone', 1], ing: { sand: 4 } },
   { out: ['red_sandstone', 1], ing: { red_sand: 4 } },
   { out: ['cooking_table', 1], ing: { cobblestone: 8, any_planks: 1 } },

@@ -138,6 +138,7 @@ export function meshSection(world, cx, cz, sy, faceLayer) {
 
     if (render === 'cross') { emitCross(solid, id, x, y, z, faceLayer[id * 6], skyAt(x, y, z), glowAt(x, y, z), tintAt(id, x, z)); continue; }
     if (render === 'torch') { emitTorch(solid, x, y, z, faceLayer[id * 6], skyAt(x, y, z), LIGHT_OF[id] / 15); continue; }
+    if (render === 'box') { emitBox(solid, BLOCKS[id].box, x, y, z, f => faceLayer[id * 6 + f], skyAt(x, y + 1, z), glowAt(x, y + 1, z)); continue; }
 
     const isLiquid = render === 'liquid';
     const out = isLiquid ? liquid : solid;
@@ -219,4 +220,23 @@ function emitTorch(out, x, y, z, layer, sky, glow) {
   const c = out.vertex(x + hi, t, z + lo, u1, v1, layer, 1, sky, glow, NO_TINT);
   const d = out.vertex(x + lo, t, z + lo, u0, v1, layer, 1, sky, glow, NO_TINT);
   out.quad(a, b, c, d, false);
+}
+
+/**
+ * A block smaller than a cube (a bed): one box, its size in pixels [x0, y0, z0, x1, y1, z1], each face showing the part of its
+ * texture that the box covers (so the side of a bed shows the lower rows of the side texture). Lit by the cell above.
+ */
+function emitBox(out, [x0, y0, z0, x1, y1, z1], x, y, z, layerOf, sky, glow) {
+  const s = 1 / 16, a = [x + x0 * s, y + y0 * s, z + z0 * s], b = [x + x1 * s, y + y1 * s, z + z1 * s];
+  const face = (f, corners, uvs, shade) => {
+    const v = corners.map((c, i) => out.vertex(c[0], c[1], c[2], uvs[i][0], uvs[i][1], layerOf(f), shade, sky, glow, NO_TINT));
+    out.quad(v[0], v[1], v[2], v[3], false);
+  };
+  const u0 = x0 * s, u1 = x1 * s, v0 = y0 * s, v1 = y1 * s, w0 = z0 * s, w1 = z1 * s;
+  face(2, [[a[0], b[1], b[2]], [b[0], b[1], b[2]], [b[0], b[1], a[2]], [a[0], b[1], a[2]]], [[u0, 1 - w1], [u1, 1 - w1], [u1, 1 - w0], [u0, 1 - w0]], 1.0);   // up
+  face(3, [[a[0], a[1], a[2]], [b[0], a[1], a[2]], [b[0], a[1], b[2]], [a[0], a[1], b[2]]], [[u0, w0], [u1, w0], [u1, w1], [u0, w1]], 0.55);           // down
+  face(4, [[a[0], a[1], b[2]], [b[0], a[1], b[2]], [b[0], b[1], b[2]], [a[0], b[1], b[2]]], [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], 0.68);           // south
+  face(5, [[b[0], a[1], a[2]], [a[0], a[1], a[2]], [a[0], b[1], a[2]], [b[0], b[1], a[2]]], [[1 - u1, v0], [1 - u0, v0], [1 - u0, v1], [1 - u1, v1]], 0.68);   // north
+  face(0, [[b[0], a[1], b[2]], [b[0], a[1], a[2]], [b[0], b[1], a[2]], [b[0], b[1], b[2]]], [[1 - w1, v0], [1 - w0, v0], [1 - w0, v1], [1 - w1, v1]], 0.8);    // east
+  face(1, [[a[0], a[1], a[2]], [a[0], a[1], b[2]], [a[0], b[1], b[2]], [a[0], b[1], a[2]]], [[w0, v0], [w1, v0], [w1, v1], [w0, v1]], 0.8);           // west
 }

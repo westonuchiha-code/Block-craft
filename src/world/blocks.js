@@ -10,6 +10,7 @@
 //              'liquid'   water and lava: drawn on their own, see-through, slightly lowered top
 //              'cross'    two crossed flat pictures (grass tufts, flowers)
 //              'torch'    a thin stick standing in the middle of the block
+//              'box'      one box smaller than the block (box: [x0, y0, z0, x1, y1, z1] in pixels), e.g. a bed
 //              'none'     not drawn (air)
 //   textures   tile names: { all } or { top, bottom, side }
 //   tint       'grass' or 'foliage': the texture is coloured by the biome where the block stands
@@ -32,6 +33,7 @@ function define(key, def) {
     tint: def.tint ?? null,
     solid: def.solid ?? (render === 'cube' || render === 'cutout' || render === 'glass'),
     opaque: render === 'cube',
+    box: def.box ?? null,
     hardness: def.hardness ?? 1,
     light: def.light ?? 0,
     drops: def.drops === undefined ? key : def.drops,     // the item key given when it is broken (null: nothing)
@@ -98,6 +100,8 @@ define('tall_grass', { name: 'Tall Grass', render: 'cross', textures: { all: 'ta
 define('glass',     { name: 'Glass', render: 'glass', textures: { all: 'glass' }, hardness: 0.5 });
 define('glowstone', { name: 'Glowstone', textures: { all: 'glowstone' }, hardness: 0.5, light: 15 });
 define('cooking_table', { name: 'Cooking Table', textures: { top: 'cooking_table_top', side: 'cooking_table_side', bottom: 'cobblestone' }, hardness: 3 });
+define('furnace', { name: 'Furnace', textures: { top: 'furnace_top', side: 'furnace_side', bottom: 'cobblestone' }, hardness: 3, light: 0 });
+define('bed', { name: 'Bed', render: 'box', box: [0, 0, 0, 16, 9, 16], solid: true, textures: { top: 'bed_top', side: 'bed_side', bottom: 'oak_planks' }, hardness: 1 });
 define('torch',     { name: 'Torch', render: 'torch', textures: { all: 'torch' }, solid: false, hardness: 0, light: 14 });
 
 // ---- how blocks break (the first version's numbers) ----
@@ -111,7 +115,7 @@ const BREAKING = {
   sandstone: [6, 'pickaxe', null], red_sandstone: [6, 'pickaxe', null], ice: [3, 'pickaxe', null],
   dirt: [4.5, 'shovel', null], grass: [4.5, 'shovel', null], sand: [4, 'shovel', null], red_sand: [4, 'shovel', null],
   gravel: [5, 'shovel', null], snow: [2, 'shovel', null],
-  cooking_table: [8, 'pickaxe', null], cactus: [2, null, null], glass: [2, null, null], glowstone: [2, null, null], tall_grass: [0, null, null], torch: [0, null, null],
+  bed: [3, 'axe', null], cooking_table: [8, 'pickaxe', null], furnace: [12, 'pickaxe', 1], cactus: [2, null, null], glass: [2, null, null], glowstone: [2, null, null], tall_grass: [0, null, null], torch: [0, null, null],
 };
 for (const w of WOODS) Object.assign(BREAKING, { [`${w}_log`]: [8, 'axe', null], [`${w}_planks`]: [6, 'axe', null], [`${w}_leaves`]: [2, 'sword', null] });
 for (const b of BLOCKS) {

@@ -161,3 +161,15 @@ canvas#view { position: fixed; inset: 0; width: 100vw; height: 100vh; display: b
 @keyframes shiver { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-0.06em); } }
 /* the red flash when hurt */
 #hurt { position: absolute; inset: 0; pointer-events: none; opacity: 0; box-shadow: inset 0 0 12em 3em rgba(200, 0, 0, 0.85); }
+
+/* armour being worn (inventory, Armour tab) */
+.inv-detail .worn { margin-top: 0.8em; padding-top: 0.6em; border-top: 0.06em solid rgba(255,255,255,0.15); }
+.inv-detail .worn-slots { display: flex; gap: 0.25em; justify-content: center; margin-top: 0.3em; }
+.inv-detail .worn-slots .slot { position: relative; width: 2.3em; height: 2.3em; border: 0.08em solid rgba(255,255,255,0.16); border-radius: 0.2em; display: grid; place-items: center; background: rgba(0,0,0,0.3); }
+.inv-detail .worn-slots canvas { width: 1.8em; height: 1.8em; image-rendering: pixelated; }
+#vitals .armour { display: flex; gap: 0.08em; margin-bottom: 0.15em; }
+#vitals .left { display: flex; flex-direction: column; align-items: flex-start; }
+
+/* falling asleep: the view fades to black and back */
+#sleep { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 1.2s; }
+#sleep.on { opacity: 1; }

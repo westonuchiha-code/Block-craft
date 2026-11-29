@@ -5,6 +5,7 @@
 //   kind   'block'     placed in the world (block: its block id)
 //          'material'  used to make things (sticks, coal, ingots)
 //          'tool'      held to work blocks or fight
+//          'armour'    worn (armour: its slot, protection points and uses)
 //          'food'      eaten
 //   icon   for non-block items, the tile drawn as its picture
 import { BLOCKS } from '../world/blocks.js';
@@ -15,6 +16,7 @@ export const KINDS = [
   { kind: 'block', label: 'Blocks' },
   { kind: 'material', label: 'Materials' },
   { kind: 'tool', label: 'Tools' },
+  { kind: 'armour', label: 'Armour' },
   { kind: 'food', label: 'Food' },
 ];
 
@@ -30,15 +32,34 @@ item('coal',        { name: 'Coal', icon: 'item_coal' });
 item('plant_fibre', { name: 'Plant Fibre', icon: 'item_plant_fibre' });
 item('string',      { name: 'String', icon: 'item_string' });
 item('leather',     { name: 'Leather', icon: 'item_leather' });
+item('iron_ingot',       { name: 'Iron Ingot', icon: 'item_iron_ingot' });
+item('mithril_ingot',    { name: 'Mithril Ingot', icon: 'item_mithril_ingot' });
+item('adamantite_ingot', { name: 'Adamantite Ingot', icon: 'item_adamantite_ingot' });
 item('bone',        { name: 'Bone', icon: 'item_bone' });
 
 // ---- tools (what each can do comes with the tools-and-breaking update; tier decides what it can mine) ----
 //   type: pickaxe / axe / shovel / sword / hoe;  speed: how much faster than a bare hand on what it suits;  durability: uses
-const TOOL_TIERS = { wooden: { tier: 1, speed: 2, durability: 59 }, stone: { tier: 2, speed: 4, durability: 131 } };
+export const TOOL_TIERS = {
+  wooden: { tier: 1, durability: 59 }, stone: { tier: 2, durability: 131 },
+  iron: { tier: 3, durability: 250 }, mithril: { tier: 4, durability: 900 }, adamantite: { tier: 5, durability: 1600 },   // the first version's metals
+};
 for (const [material, t] of Object.entries(TOOL_TIERS)) for (const type of ['pickaxe', 'axe', 'shovel', 'sword', 'hoe']) {
   const name = `${material[0].toUpperCase()}${material.slice(1)} ${type[0].toUpperCase()}${type.slice(1)}`;
   item(`${material}_${type}`, { name, kind: 'tool', icon: `item_${material}_${type}`, tool: { type, ...t } });
 }
+// ---- armour (the first version's): head, chest, legs, feet; each protection point turns away 4% of a creature's blow ----
+export const ARMOUR_SLOTS = ['head', 'chest', 'legs', 'feet'];
+export const ARMOUR_MATERIALS = {
+  leather:    { names: ['Leather Cap', 'Leather Jerkin', 'Leather Leggings', 'Leather Boots'], points: [1, 3, 2, 1], durability: 80, made: 'leather', colour: [138, 90, 50] },
+  iron:       { names: ['Iron Helm', 'Iron Cuirass', 'Iron Greaves', 'Iron Boots'], points: [2, 6, 5, 2], durability: 240, made: 'iron_ingot', colour: [196, 198, 206] },
+  mithril:    { names: ['Mithril Helm', 'Mithril Cuirass', 'Mithril Greaves', 'Mithril Boots'], points: [3, 7, 6, 3], durability: 700, made: 'mithril_ingot', colour: [184, 214, 250] },
+  adamantite: { names: ['Adamantite Helm', 'Adamantite Cuirass', 'Adamantite Greaves', 'Adamantite Boots'], points: [3, 8, 6, 3], durability: 1200, made: 'adamantite_ingot', colour: [62, 152, 110] },
+};
+const SLOT_DURABILITY = [0.85, 1.25, 1.15, 0.75];                   // a cuirass lasts longest
+for (const [material, m] of Object.entries(ARMOUR_MATERIALS)) ARMOUR_SLOTS.forEach((slot, i) =>
+  item(`${material}_${slot}`, { name: m.names[i], kind: 'armour', icon: `item_armour_${material}_${slot}`,
+    armour: { slot: i, points: m.points[i], durability: Math.round(m.durability * SLOT_DURABILITY[i]) } }));
+
 item('fishing_rod', { name: 'Fishing Rod', kind: 'tool', icon: 'item_fishing_rod', tool: { type: 'fishing_rod', durability: 64 } });
 
 // ---- food ----

@@ -13,7 +13,7 @@ const N = 16;
 /** Grey stored for a tinted texel of brightness 1.0. Brightness above 1 (highlights) still fits under 255. */
 export const TINT_BASE = 0.78;
 
-class Tile {
+export class Tile {
   constructor(fill = [255, 0, 255]) {
     this.rgba = new Uint8ClampedArray(N * N * 4);
     this.tint = new Uint8Array(N * N);

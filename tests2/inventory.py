@@ -11,14 +11,15 @@ with sync_playwright() as p:
     page.evaluate("()=>{ ['dirt','cobblestone','oak_log','oak_planks','glass'].forEach((k,i)=>game.inventory.add(k, 3+i)); }")
     r['autofill'] = page.evaluate("()=>game.inventory.hotbar.slice(0,6)")
     def until(js, seconds=20):
-        for _ in range(seconds * 2):
+        for _ in range(seconds * 7):
             if page.evaluate(js): return True
-            page.wait_for_timeout(500)
+            page.wait_for_timeout(150)
         return False
-    def step(button, cond):                                                 # press, then wait for the effect (frames are slow here)
-        page.evaluate(f"()=>press({button},1500)")
+    def step(button, cond):                                                 # hold the button until it has done its job, then let go
+        page.evaluate(f"()=>{{ __pad.buttons[{button}].pressed=true; }}")      # (frames are slow here: a short press can fall between two)
         ok = until(cond)
-        page.wait_for_timeout(1800)                                         # let go before the next press
+        page.evaluate(f"()=>{{ __pad.buttons[{button}].pressed=false; }}")
+        page.wait_for_timeout(1500)                                         # a frame or two with it up, before the next press
         return ok
     r['opened'] = step(3, "()=>game.state==='inventory'")                   # Y
     if not r['opened']: print('not opened', page.evaluate("()=>[game.state, game.input.mode, !!game.input.pad]")); sys.exit(1)
@@ -35,6 +36,7 @@ with sync_playwright() as p:
     r['moved to'] = [second, page.evaluate(f"()=>game.inventory.hotbar.indexOf('{second}')"), (start_slot + 1) % 9]
     page.screenshot(path='/tmp/claude-0/-home-user-Block-craft/49148b77-0114-5300-b5b9-1304725e4d54/scratchpad/inventory_after.png')
     r['closed'] = step(1, "()=>game.state==='playing'")                     # B: close
+    if not r['closed']: print('not closed:', page.evaluate("()=>[game.state, game.input.mode, game.screens.stack.length, game.screens.active?.assigning, game.screens.active?.tab, JSON.stringify(game.input.padPrev)]"))
     print(r, 'errors', errors[:3])
     ok = (r['autofill'] == ['dirt', 'cobblestone', 'oak_log', 'oak_planks', 'glass', None] and r['opened'] and r['tab after RB'] == 1
           and r['empty text'] == 'Nothing here yet.' and r['tab after LB'] == 0 and r['focus after right'] == 1 and r['assigning']

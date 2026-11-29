@@ -35,6 +35,7 @@ function define(key, def) {
     hardness: def.hardness ?? 1,
     light: def.light ?? 0,
     drops: def.drops === undefined ? key : def.drops,     // the item key given when it is broken (null: nothing)
+    dropChance: def.dropChance ?? 1,                     // how often it gives it
   };
   BLOCKS.push(block);
   BLOCK[key] = block.id;
@@ -75,7 +76,7 @@ define('lava',       { name: 'Lava', render: 'liquid', textures: { all: 'lava' }
 define('obsidian',   { name: 'Obsidian', textures: { all: 'obsidian' }, hardness: 25 });
 
 // ---- ores ----
-define('coal_ore',       { name: 'Coal Ore', textures: { all: 'coal_ore' }, hardness: 4 });
+define('coal_ore',       { name: 'Coal Ore', textures: { all: 'coal_ore' }, hardness: 4, drops: 'coal' });
 define('iron_ore',       { name: 'Iron Ore', textures: { all: 'iron_ore' }, hardness: 5 });
 define('mithril_ore',    { name: 'Mithril Ore', textures: { all: 'mithril_ore' }, hardness: 7 });
 define('adamantite_ore', { name: 'Adamantite Ore', textures: { all: 'adamantite_ore' }, hardness: 9 });
@@ -91,7 +92,7 @@ for (const wood of WOODS) {
 }
 
 // ---- small plants ----
-define('tall_grass', { name: 'Tall Grass', render: 'cross', textures: { all: 'tall_grass' }, tint: 'grass', solid: false, hardness: 0, drops: null });
+define('tall_grass', { name: 'Tall Grass', render: 'cross', textures: { all: 'tall_grass' }, tint: 'grass', solid: false, hardness: 0, drops: 'plant_fibre', dropChance: 0.35 });
 
 // ---- made things ----
 define('glass',     { name: 'Glass', render: 'glass', textures: { all: 'glass' }, hardness: 0.5 });

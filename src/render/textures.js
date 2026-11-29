@@ -3,12 +3,14 @@
 import * as THREE from 'three';
 import { BLOCKS } from '../world/blocks.js';
 import { buildTiles } from './tiles.js';
+import { buildItemTiles } from './itemart.js';
 
 /** Faces in the order the mesher uses them. */
 export const FACE = { east: 0, west: 1, up: 2, down: 3, south: 4, north: 5 };   // +x, -x, +y, -y, +z, -z
 
 export function createBlockTextures(maxAnisotropy) {
   const tiles = buildTiles();
+  buildItemTiles((name, tile) => tiles.set(name, tile));     // item pictures (tools, sticks...) travel with the block art
   const names = [...tiles.keys()];
   const layerOf = new Map(names.map((n, i) => [n, i]));
   const size = 16, count = names.length;

@@ -324,9 +324,9 @@ class Game {
 
   /** Break a block: it goes, and what it drops goes into the inventory. */
   breakBlock(x, y, z) {
-    const drop = BLOCKS[this.world.getBlock(x, y, z)].drops;
+    const b = BLOCKS[this.world.getBlock(x, y, z)];
     this.world.setBlock(x, y, z, BLOCK.air);
-    if (drop) this.inventory.add(drop);
+    if (b.drops && Math.random() < b.dropChance) this.inventory.add(b.drops);
   }
 
   /** Press (or hold) use to place the selected block against the face being pointed at. */

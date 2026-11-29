@@ -1,5 +1,6 @@
 // The player's inventory: one bag holding a count of each item (no limit, as in the first version), and the hotbar: nine
-// shortcuts to items in the bag. A new kind of item picked up goes into the first empty hotbar slot.
+// shortcuts to items in the bag. A new kind of block, tool or food picked up goes into the first empty hotbar slot (materials
+// such as sticks and coal are not held in the hand, so they stay in the bag unless put on the hotbar by hand).
 import { ITEMS } from './items.js';
 
 export const HOTBAR_SIZE = 9;
@@ -19,7 +20,7 @@ export class Inventory {
   add(key, n = 1) {
     if (!ITEMS[key] || n <= 0) return;
     this.counts.set(key, this.count(key) + n);
-    if (!this.hotbar.includes(key)) {
+    if (ITEMS[key].kind !== 'material' && !this.hotbar.includes(key)) {
       const empty = this.hotbar.indexOf(null);
       if (empty !== -1) this.hotbar[empty] = key;
     }

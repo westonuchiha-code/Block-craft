@@ -953,3 +953,20 @@ DONE  INVENTORY (rebuild, phase 4 begins). As in the first version: one bag with
       Tests: tests2/inventory.py (new: the screen by simulated controller, hotbar filling); play.py now checks that breaking stone
       gives a cobblestone and placing it uses it up; save.py checks the inventory is saved. All 7 rebuild tests pass.
       Picture: proof/rebuild_inventory.png. Next: crafting (sticks, planks, torches, tools, the fishing rod).
+DONE  CRAFTING (rebuild, phase 4). The Crafting tab in the inventory screen (LB from Blocks gets there in one press): the recipe list,
+      things you can make now at the top, the rest dimmed; the chosen recipe on the right with each ingredient in green (enough)
+      or red, and how many you have. A makes it once. As in the first version: pick from a list, no grid to arrange.
+      Recipes now: planks from each log (x4); sticks (2 planks of any wood -> 4); torches (coal + stick -> 4); string (3 plant
+      fibre); FISHING ROD (3 sticks + 2 string); wooden and stone pickaxe, axe, shovel, sword, hoe (first-version amounts);
+      sandstone and red sandstone (4 sand). Smelting (glass, stone, ingots) comes with the furnace; cooking with the cooking table.
+      New items and drops: coal ore drops coal; tall grass drops plant fibre about a third of the time; sticks, coal, plant fibre,
+      string; ten tools and the fishing rod (they can be made and held; what they do comes next: tools and breaking rules, then
+      fishing). Tool pictures are the first version's 16 x 16 pixel maps, in wood and stone colours (iron, mithril and adamantite
+      colours are ready for later).
+      Hotbar change: only blocks, tools and food go onto the hotbar by themselves; materials (sticks, coal, fibre, string) stay in
+      the bag, so the hotbar is not filled with crafting leftovers.
+      Code: src/items/recipes.js, src/render/itemart.js, Crafting tab in src/ui/inventory.js.
+      Test: tests2/crafting.py (logs -> planks -> sticks -> torches; fibre -> string -> fishing rod; a pickaxe; a stone pickaxe
+      without cobblestone makes nothing; coal ore gives coal; tall grass gives fibre 77 times in 200). The controller tests now hold
+      each button until it has acted (presses no longer fall between slow frames). All 8 rebuild tests pass.
+      Picture: proof/rebuild_crafting.png.

@@ -119,5 +119,5 @@ PHASES
     stew, fish pie and so on). The old game had only a raw and a grilled fish item and no fishing at all.
     [done 2026-11-29: fish, rod, mini-game, grilled fish and fish skewers at the cooking table. Still to come: fish stew
     (fish + potato + onion + water bucket) and fish pie (fish + flour + egg or potato) once farming and buckets are ported;
-    visible swimming fish with creatures.]
+    visible swimming fish with creatures (done 2026-11-29: schools in lakes and the sea).]
  5. Retire game/blockcraft.html; point the desktop app and the launcher at the rebuild.

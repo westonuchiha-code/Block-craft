@@ -1036,3 +1036,20 @@ DONE  COOKING, FIRST PART (rebuild): the COOKING TABLE (a stone stove: iron plat
         Fish Skewer (2 raw fish of any kind + 1 stick -> fills 12)
       Fish stew and fish pie wait for farming (potatoes, onions, flour) and buckets (water): written into the plan.
       Test: tests2/cooking.py. All 12 rebuild tests pass. Picture: proof/rebuild_cooking.png.
+DONE  CREATURES, FIRST PART (rebuild): the creature framework and peaceful wildlife.
+      - FISH you can see (his request): schools of 3-5 swim in lakes and the sea, coloured as one of the fish caught there, and
+        scatter when you come close. (Catch them with the rod, as before.)
+      - DEER (woods, highlands): graze and wander; run off when hurt, or when you come near or sprint at them. Venison, leather.
+      - RABBITS (everywhere but the desert; white hares in the frost): hop about; very shy. Rabbit meat, sometimes leather.
+      - BOAR (woods): wander; hit one and it charges and gores you (2) for ten seconds. Boar meat, sometimes leather.
+      - Models: coloured boxes made of 1/16-block pixels with slight variation, legs that swing, heads that dip to graze; lit for
+        where they stand and fogged like the world (fish fade into murky water); flash red when hit.
+      - Movement: gravity, the world's blocks, single-block steps, keeping off drops of more than 3 blocks and out of water.
+      - Spawning: by day, in groups, 24-64 blocks away, up to a limit per kind; let go beyond 96 blocks (not saved).
+      - COMBAT: RT on a creature in the crosshair (nearer than the block behind) hits it, twice a second at most. Damage: sword
+        4/5 (wood/stone), axe 3/4, pickaxe 2/3, shovel 1.5/2.5, hand 1. Knockback; tools wear one per hit. Drops go straight
+        into your bag. ROAST venison (7), rabbit (5) and boar (8) at the cooking table (raw: 3, 2, 3).
+      Bugs found on the way: creatures landing after a fast fall sank into the ground (moves now in small steps); knockback faded
+      per frame, so at low frame rates a hit sent an animal 8 blocks (now fades by time: under a block).
+      Code: src/creatures/. Test: tests2/creatures.py. All 13 rebuild tests pass. Picture: proof/rebuild_creatures.png.
+      Next: the first version's hostile creatures (spiders, zombies and skeletons at night; bears; cave bats).

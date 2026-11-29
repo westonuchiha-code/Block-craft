@@ -39,3 +39,10 @@ export function hitsNeeded(block, tool) {
 
 /** Seconds of holding the button to break it. */
 export const breakSeconds = (block, tool) => hitsNeeded(block, tool) * HIT_SECONDS;
+
+/** Damage a hit does to a creature: a sword most, then axe, pickaxe, shovel; a bare hand (or anything else) 1. */
+const DAMAGE = { sword: [4, 5, 6, 7, 8], axe: [3, 4, 5, 6, 7], pickaxe: [2, 3, 4, 5, 6], shovel: [1.5, 2.5, 3.5, 4.5, 5.5] };
+export function attackDamage(tool) {
+  const row = tool && DAMAGE[tool.tool.type];
+  return row ? row[(tool.tool.tier ?? 1) - 1] : 1;
+}

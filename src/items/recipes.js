@@ -31,6 +31,7 @@ export const RECIPES = [
   // at the cooking table (fish stew and fish pie come with farming and buckets)
   ...FISH.map(f => ({ out: [`grilled_${f.key}`, 1], ing: { [`raw_${f.key}`]: 1 }, station: 'cooking_table' })),
   { out: ['fish_skewer', 1], ing: { any_raw_fish: 2, stick: 1 }, station: 'cooking_table' },
+  ...['venison', 'rabbit', 'boar'].map(m => ({ out: [`roast_${m}`, 1], ing: { [`raw_${m}`]: 1 }, station: 'cooking_table' })),
 ];
 for (const r of RECIPES) for (const k of [r.out[0], ...Object.keys(r.ing)]) if (!ITEMS[k] && !GROUPS[k]) throw new Error(`recipe uses an unknown item: ${k}`);
 

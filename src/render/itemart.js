@@ -140,6 +140,24 @@ export function buildItemTiles(add) {
     for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if (t.rgba[(y * 16 + x) * 4 + 3] && (x + y) % 5 === 0 && x > 2 && x < 12) t.set(x, y, [70, 40, 20]);
     add(`item_grilled_${f.key}`, t);
   }
+  // meat: a cut with a bone end; raw is red with pale fat marbling, roast is browned with a darker crust
+  const meat = (flesh, fat, crust) => {
+    const t = blank();
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const d = ((x - 7) / 5.5) ** 2 + ((y - 9) / 4.5) ** 2;
+      if (d <= 1) t.set(x, y, d > 0.75 ? crust : (x * 3 + y * 5) % 11 === 0 ? fat : flesh);
+    }
+    for (let k = 0; k < 4; k++) { t.set(12 + k % 2, 4 - Math.floor(k / 2), [236, 230, 214]); }        // the bone
+    t.set(13, 2, [250, 246, 236]); t.set(14, 2, [250, 246, 236]); t.set(14, 3, [236, 230, 214]);
+    return t;
+  };
+  add('item_raw_meat', meat([196, 64, 58], [240, 200, 190], [160, 44, 44]));
+  add('item_roast_meat', meat([150, 88, 48], [200, 150, 100], [96, 52, 26]));
+  // leather: a stretched hide
+  { const t = blank(), shape = ['....######....', '..##########..', '.############.', '##############', '.############.', '.############.', '##############', '.############.', '..##########..', '...########...'];
+    shape.forEach((row, y) => [...row].forEach((c, x) => { if (c === '#') t.set(x + 1, y + 3, (x * 5 + y * 3) % 7 === 0 ? [120, 76, 40] : [150, 98, 56]); }));
+    add('item_leather', t); }
+
   // a fish skewer: two browned fish chunks on a stick
   { const t = blank();
     for (let k = 0; k <= 12; k++) t.set(2 + k, 14 - k, [150, 112, 66]);

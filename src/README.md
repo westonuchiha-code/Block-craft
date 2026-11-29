@@ -21,6 +21,7 @@ Every file does one job and starts with a comment saying what that job is.
 | `main.js` | Start-up and the main loop. Only wires the parts together. |
 | `settings.js` | The player's settings, their ranges, defaults and labels. |
 | `core/` | `math.js` small maths helpers; `noise.js` hashing and noise (the world is built from these). |
+| `creatures/` | `kinds.js` every kind (looks, behaviour, where it lives, drops); `models.js` blocky pixel models; `creatures.js` spawning, behaviour, movement, being hit. |
 | `items/` | `items.js` every item (each placeable block is one; more come with crafting); `inventory.js` the bag and the hotbar; `recipes.js` crafting; `tools.js` breaking rules and tool wear. |
 | `play/` | `vitals.js` health, hunger, breath, falls; `sacks.js` death sacks; `fishing.js` casting, bites and the catch mini-game. |
 | `save/` | `storage.js` the save database (IndexedDB); `saves.js` what a saved world holds and how it is packed. |
@@ -48,7 +49,7 @@ Every file does one job and starts with a comment saying what that job is.
 `tests2/run.sh` builds the game and runs the browser tests (headless Chrome with a software GPU):
 `smoke.py` (title, world builds, player stands in it), `play.py` (walk, jump, break, place, fly), `swim.py` (climb out of water),
 `light.py` (torch, daylight through a hole, every block's light obeys the rules), `save.py` (changes survive unloading,
-save, reload, load, delete), `inventory.py` (the inventory screen by controller), `crafting.py` (the Crafting tab, drops), `tools.py` (hit counts, harvesting, wear), `fishing.py` (cast, bite, catch, get away), `survival.py` (falls, hunger, healing, eating, drowning, death sack), `cooking.py` (cooking table, grilled fish, skewer), `ui4k.py` (the menus on a 4K screen driven by a
+save, reload, load, delete), `inventory.py` (the inventory screen by controller), `crafting.py` (the Crafting tab, drops), `tools.py` (hit counts, harvesting, wear), `fishing.py` (cast, bite, catch, get away), `survival.py` (falls, hunger, healing, eating, drowning, death sack), `cooking.py` (cooking table, grilled fish, skewer), `creatures.py` (spawning, hunting, a boar fighting back, fleeing), `ui4k.py` (the menus on a 4K screen driven by a
 simulated controller). `views.py`, `water.py`, `biomes.py`, `mountains.py` and `lightviews.py`, `waterviews.py`, `cloudviews.py` and `farviews.py` take pictures to look at;
 `bench.py` measures performance (compare builds with each other).
 `node tools/fishbalance.mjs` checks how catchable each fish difficulty is. `node tools/worldstats.mjs [seed]` measures world generation (biomes in view, cave shapes, how walkable the land is).

@@ -3,7 +3,7 @@
 //   player/   the player's body and what it points at                 input/    keyboard, mouse and controller
 //   ui/       screens, menus and the HUD                              settings.js  the player's settings
 //   save/     saved worlds (what is kept, and where)         items/    items, the inventory, crafting, tools
-//   play/     survival and the things the player does beyond walking and building (health, hunger, death sacks, fishing)
+//   creatures/  wildlife: kinds, models, behaviour            play/     survival and the things the player does beyond walking and building (health, hunger, death sacks, fishing)
 import { World } from './world/world.js';
 import { BLOCK, BLOCKS, IS_SOLID, LIGHT_OF, LIGHT_PASS } from './world/blocks.js';
 import { DAY_LENGTH_SECONDS, WORLD_HEIGHT } from './world/constants.js';
@@ -18,10 +18,12 @@ import { FishGameView } from './ui/fishgame.js';
 import { Fishing } from './play/fishing.js';
 import { Vitals, AIR_SECONDS, MAX_FOOD } from './play/vitals.js';
 import { Sacks } from './play/sacks.js';
+import { Creatures } from './creatures/creatures.js';
+import { useFog } from './creatures/models.js';
 import * as THREE from 'three';
 import { Inventory } from './items/inventory.js';
 import { itemOf } from './items/items.js';
-import { heldTool, canHarvest, suits, breakSeconds, hitsNeeded } from './items/tools.js';
+import { heldTool, canHarvest, suits, breakSeconds, hitsNeeded, attackDamage } from './items/tools.js';
 import { RECIPES, STATION_REACH } from './items/recipes.js';
 const STATIONS = new Set(RECIPES.filter(r => r.station).map(r => BLOCK[r.station]));     // blocks some recipe needs nearby
 import { loadSettings, saveSettings, settingChanged } from './settings.js';
@@ -53,6 +55,9 @@ class Game {
     this.hud = new Hud(document.getElementById('hud'), this.renderer.textures.tiles);
     this.fishing = new Fishing(this.renderer.scene);
     this.sacks = new Sacks(this.renderer.scene);
+    useFog(this.renderer.materials.uniforms);
+    this.creatures = new Creatures(this.renderer.scene);
+    this.attackCooldown = 0;
     this.vitals = new Vitals();
     this.eating = 0;                            // seconds the use button has been held on food
     this.fishGame = new FishGameView(document.getElementById('hud'), this.renderer.textures.tiles);
@@ -178,6 +183,7 @@ class Game {
   }
 
   quitToTitle() {
+    this.creatures.clear();
     this.fishing.stop();
     this.fishGame.show(null);
     this.saveNow();                              // takes what it needs at once, so the world can go straight away
@@ -225,6 +231,7 @@ class Game {
     this.vitals = new Vitals(record.vitals);
     this.vitals.onHurt = () => this.hud.flashHurt();
     this.sacks.load(record.sacks);
+    this.creatures.clear();
     this.sinceSave = 0;
     this.screens.closeAll();
     this.loading = this.screens.loadingScreen('Building the world…');
@@ -340,8 +347,10 @@ class Game {
     // what the player points at
     const p = this.player, d = p.lookDirection();
     this.target = raycast(this.world, p.x, p.eyeY, p.z, d.x, d.y, d.z, REACH);
+    this.updateCreatures(dt);
     if (this.updateFishing(dt, s)) return;
     if (this.updateEating(dt, s)) return;
+    if (this.updateAttacking(dt, s)) return;
     this.updateBreaking(dt, s);
     this.updatePlacing(dt, s);
   }
@@ -358,6 +367,42 @@ class Game {
     if (this.sacks.update(dt, p, this.inventory, 0.3 + 0.7 * daylight)) this.hud.toast('You got your belongings back', 3000);
     if (this.vitals.dead) { this.die(); return true; }
     return false;
+  }
+
+  /** The wildlife round the player: it moves, and the ones that fight back can hurt. */
+  updateCreatures(dt) {
+    const p = this.player, daylight = this.renderer.materials.uniforms.daylight.value;
+    const light = (x, y, z) => { const l = this.renderer.lightAt(x, y, z); return Math.max(l.sky, l.glow); };
+    for (const e of this.creatures.update(dt, this.world, p, daylight, light)) {
+      this.vitals.hurt(e.bite);
+      const dx = p.x - e.from.x, dz = p.z - e.from.z, d = Math.hypot(dx, dz) || 1;
+      p.vx += dx / d * 5; p.vz += dz / d * 5; p.vy = Math.max(p.vy, 4);                  // knocked back a little
+    }
+  }
+
+  /**
+   * Attack: a creature in the crosshair (nearer than the block pointed at) is hit with what is in hand, at most twice a second.
+   * Returns true when the attack button went to a creature (so it does not also break the block behind).
+   */
+  updateAttacking(dt, s) {
+    this.attackCooldown = Math.max(0, this.attackCooldown - dt);
+    if (!s.attack) return false;
+    const p = this.player, d = p.lookDirection();
+    const hit = this.creatures.hitTest(new THREE.Vector3(p.x, p.eyeY, p.z), d, 3.5);
+    if (!hit || (this.target && this.target.distance < hit.distance)) return false;
+    this.breaking = null; this.hud.setBreaking(null);
+    if (this.attackCooldown > 0) return true;
+    this.attackCooldown = 0.5;
+    this.renderer.hand.startSwing();
+    const tool = heldTool(this.inventory, this.selected);
+    const drops = this.creatures.hit(hit.creature, attackDamage(tool), p.x, p.z);
+    this.vitals.exhaust(0.1);
+    if (tool && this.inventory.wearOut(tool.key)) this.hud.toast(`Your ${tool.name} broke`, 2500);
+    if (drops) {
+      for (const [key, n] of drops) this.inventory.add(key, n);
+      if (drops.length) this.hud.toast(drops.map(([key, n]) => `${n} ${itemOf(key).name}`).join(', '), 2500);
+    }
+    return true;
   }
 
   /** Hold use with food in hand (and room for it) for 1.6 seconds to eat it, as in Minecraft. Returns true while eating. */

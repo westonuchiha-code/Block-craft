@@ -10,8 +10,7 @@ import { valueNoise } from '../core/noise.js';
 const CELL = 12;                 // blocks per cloud cell
 const THICKNESS = 4;
 export const CLOUD_HEIGHT = 182; // the bottom of the clouds
-export const CLOUD_RANGE = 384;  // how far out the layer reaches, in blocks
-const RADIUS = Math.ceil(CLOUD_RANGE / CELL);
+export const CLOUD_RANGE = 384;  // how far out the layer reaches, in blocks (at least: it follows distant land further out)
 const DRIFT = 1.2;               // blocks per second, eastwards
 const SALT = 4242;
 const NIGHT = new THREE.Color(0.1, 0.11, 0.16), WHITE = new THREE.Color(1, 1, 1);
@@ -63,7 +62,8 @@ export function createClouds(scene) {
   let builtFor = null;
 
   /** Build the boxes for the cells round cell (ci, cj); positions relative to that cell's corner. */
-  function build(ci, cj) {
+  function build(ci, cj, range) {
+    const RADIUS = Math.ceil(range / CELL);
     const pos = [], shade = [], index = [];
     const quad = (corners, s) => {
       const n = pos.length / 3;
@@ -94,11 +94,13 @@ export function createClouds(scene) {
    * @param {THREE.Vector3} eye
    * @param {number} seconds  a steady clock, for the drift
    * @param {{daylight:number, sunTint:THREE.Color, fog:THREE.Color, horizon:THREE.Color}} sky
+   * @param {number} range  how far out the layer reaches
    */
-  function update(eye, seconds, sky) {
+  function update(eye, seconds, sky, range = CLOUD_RANGE) {
     const drift = (seconds * DRIFT) % (CELL * 100000);
     const ci = Math.floor((eye.x + drift) / CELL), cj = Math.floor(eye.z / CELL);
-    if (!builtFor || builtFor[0] !== ci || builtFor[1] !== cj) { build(ci, cj); builtFor = [ci, cj]; }
+    if (!builtFor || builtFor[0] !== ci || builtFor[1] !== cj || builtFor[2] !== range) { build(ci, cj, range); builtFor = [ci, cj, range]; }
+    material.uniforms.range.value = range;
     mesh.position.set(ci * CELL - drift, CLOUD_HEIGHT, cj * CELL);
     // white by day, dark blue-grey at night, and at dawn and dusk they take the warm glow of the sky near the horizon
     const dusk = 1 - Math.abs(2 * sky.daylight - 1);

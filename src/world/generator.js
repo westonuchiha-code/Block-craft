@@ -196,7 +196,7 @@ export function createGenerator(seed) {
     return sections;
   }
 
-  return { ...terrain, blockAt, generateChunk, treeRootedAt };
+  return { ...terrain, blockAt, generateChunk, treeRootedAt, treeChance };
 }
 
 const BLOCK_IS_LEAVES = new Set(['maple', 'oak', 'birch', 'spruce', 'palm'].map(w => woodBlock(w, 'leaves')));

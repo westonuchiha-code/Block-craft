@@ -113,6 +113,7 @@ class Game {
       onChunkUnloaded: c => this.renderer.chunkUnloaded(c),
       onBlockChanged: (x, y, z) => this.renderer.blockChanged(x, y, z),
       onLightChanged: (cx, cz, sy) => this.renderer.lightChanged(cx, cz, sy),
+      onFarTile: tile => this.renderer.farLand.tileArrived(tile),
     });
     this.renderer.setWorld(this.world);
     const spawn = this.world.findSpawn();

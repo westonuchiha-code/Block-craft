@@ -21,7 +21,7 @@ Every file does one job and starts with a comment saying what that job is.
 | `main.js` | Start-up and the main loop. Only wires the parts together. |
 | `settings.js` | The player's settings, their ranges, defaults and labels. |
 | `core/` | `math.js` small maths helpers; `noise.js` hashing and noise (the world is built from these). |
-| `world/` | `constants.js` world size, sea level; `blocks.js` **every block, defined once**; `biomes.js`; `terrain.js` the shape of the land; `trees.js`; `generator.js` the natural world, block by block and chunk by chunk; `chunk.js` storage; `light.js` sky and block light (flood fills, as in Minecraft); `world.js` the loaded world, block reads and writes; `worker.js` builds chunks on other CPU cores. |
+| `world/` | `constants.js` world size, sea level; `blocks.js` **every block, defined once**; `biomes.js`; `terrain.js` the shape of the land; `trees.js`; `generator.js` the natural world, block by block and chunk by chunk; `chunk.js` storage; `light.js` sky and block light (flood fills, as in Minecraft); `world.js` the loaded world, block reads and writes; `worker.js` builds chunks on other CPU cores; `far.js` samples distant land for the horizon. |
 | `render/` | `tiles.js` the 16 x 16 block art; `textures.js` puts it on the GPU; `mesher.js` turns sections into triangles with smooth lighting; `materials.js` the block shaders; `sky.js` sky, sun, moon, stars, day and night; `renderer.js` keeps every section's mesh up to date and draws the frame (Three.js). |
 | `player/` | `player.js` the body: movement, collision, swimming, flying; `raycast.js` what the player points at. |
 | `input/` | `input.js` keyboard, mouse and controller, as gameplay actions and as menu navigation. |
@@ -45,7 +45,8 @@ Every file does one job and starts with a comment saying what that job is.
 `tests2/run.sh` builds the game and runs the browser tests (headless Chrome with a software GPU):
 `smoke.py` (title, world builds, player stands in it), `play.py` (walk, jump, break, place, fly), `swim.py` (climb out of water),
 `light.py` (torch, daylight through a hole, every block's light obeys the rules), `ui4k.py` (the menus on a 4K screen driven by a
-simulated controller). `views.py`, `water.py`, `biomes.py`, `mountains.py` and `lightviews.py` take pictures to look at.
+simulated controller). `views.py`, `water.py`, `biomes.py`, `mountains.py` and `lightviews.py`, `waterviews.py`, `cloudviews.py` and `farviews.py` take pictures to look at;
+`bench.py` measures performance (compare builds with each other).
 `node tools/worldstats.mjs [seed]` measures world generation (biomes in view, cave shapes, how walkable the land is).
 
 ## What is in so far (phase 1: the foundation)

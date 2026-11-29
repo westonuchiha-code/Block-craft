@@ -12,7 +12,8 @@ export class World {
    * @param {number} seed
    * @param {{ onChunkLoaded?: (chunk: Chunk) => void, onChunkUnloaded?: (chunk: Chunk) => void,
    *           onBlockChanged?: (x: number, y: number, z: number) => void,
-   *           onLightChanged?: (cx: number, cz: number, sy: number) => void }} hooks
+   *           onLightChanged?: (cx: number, cz: number, sy: number) => void,
+   *           onFarTile?: (tile: object) => void }} hooks
    */
   constructor(seed, hooks = {}) {
     this.seed = seed;
@@ -25,7 +26,7 @@ export class World {
     this.nextRequestId = 1;
     /** The same generator the workers run, for questions the game asks directly (biome colours, spawn point). */
     this.generator = createGenerator(seed);
-    this.workers = startWorkers(seed, msg => this.receiveChunk(msg));
+    this.workers = startWorkers(seed, msg => this.receive(msg));
     this.nextWorker = 0;
   }
 
@@ -108,6 +109,16 @@ export class World {
     const id = this.nextRequestId++;
     this.pending.set(key, id);
     this.workers[this.nextWorker++ % this.workers.length].postMessage({ seed: this.seed, id, cx, cz });
+  }
+
+  /** Ask a worker to sample a far tile (distant land, see far.js); the answer goes to hooks.onFarTile. */
+  requestFarTile(tx, tz, step) {
+    this.workers[this.nextWorker++ % this.workers.length].postMessage({ seed: this.seed, id: this.nextRequestId++, far: { tx, tz, step } });
+  }
+
+  receive(msg) {
+    if (msg.far) { if (msg.seed === this.seed) this.hooks.onFarTile?.(msg.far); return; }
+    this.receiveChunk(msg);
   }
 
   receiveChunk({ id, seed, cx, cz, sections }) {

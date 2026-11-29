@@ -8,6 +8,7 @@ import { createBlockTextures } from './textures.js';
 import { createBlockMaterials } from './materials.js';
 import { createSky } from './sky.js';
 import { createClouds, CLOUD_HEIGHT, CLOUD_RANGE } from './clouds.js';
+import { FarLand } from './farland.js';
 import { meshSection, LIQUID_DROP } from './mesher.js';
 import { BLOCK } from '../world/blocks.js';
 
@@ -27,6 +28,7 @@ export class Renderer {
     this.materials = createBlockMaterials(this.textures);
     this.sky = createSky(this.scene);
     this.clouds = createClouds(this.scene);
+    this.farLand = new FarLand(this.scene, this.textures.tiles);
     this.world = null;
     /** @type {Map<string, {solid?: THREE.Mesh, liquid?: THREE.Mesh}>} */
     this.sections = new Map();
@@ -59,6 +61,7 @@ export class Renderer {
     for (const s of this.sections.values()) this.disposeSection(s);
     this.sections.clear();
     this.dirty.clear();
+    this.farLand.setWorld(world);
     this.world = world;
   }
 
@@ -199,13 +202,16 @@ export class Renderer {
     u.skyHorizon.value.copy(sky.horizon);
     u.time.value = (performance.now() / 1000) % 1000;          // for moving water (wrapped: large values lose precision)
     const reach = this.settings.renderDistance * CHUNK_SIZE;
-    u.fogNear.value = reach * 0.6;
-    u.fogFar.value = reach * 0.95;
+    // with distant land, the view reaches several times further, and the fog moves out to its edge (the real land is clear)
+    const far = this.settings.distantLand ? distantRange(reach) : 0;
+    u.fogNear.value = far ? far * 0.4 : reach * 0.6;
+    u.fogFar.value = far ? far * 0.95 : reach * 0.95;
     // under water: a short murky blue fog instead of the sky, darker in the deep and at night
     const under = this.eyeUnderWater(view);
     this.sky.dome.visible = !under;
+    const cloudRange = Math.max(CLOUD_RANGE, far);
     this.clouds.mesh.visible = this.settings.clouds && !under;
-    if (this.clouds.mesh.visible) this.clouds.update(this.camera.position, performance.now() / 1000, sky);
+    if (this.clouds.mesh.visible) this.clouds.update(this.camera.position, performance.now() / 1000, sky, cloudRange);
     if (under) {
       const level = (this.world.lighting.get(Math.floor(view.x), Math.floor(view.y), Math.floor(view.z)) >> 4) / 15;
       const bright = Math.max(0.08, (level / (3 - 2 * level)) * (0.2 + 0.8 * sky.daylight));
@@ -214,8 +220,13 @@ export class Renderer {
       u.fogFar.value = 22;
       this.gl.setClearColor(u.fogColour.value);
     }
-    // far enough for the land, and for clouds out to the edge of their layer
-    this.camera.far = Math.max(reach * 1.2 + 32, this.settings.clouds ? Math.hypot(CLOUD_RANGE, CLOUD_HEIGHT) : 0);
+    this.farLand.setVisible(far > 0 && !under);
+    if (far) {
+      this.farLand.update(this.camera.position, (this.settings.renderDistance - 1) * CHUNK_SIZE, far);
+      this.farLand.setLook(sky.daylight, sky.sunTint, u.fogColour.value, u.fogNear.value, u.fogFar.value);
+    }
+    // far enough for the land (near and distant), and for clouds out to the edge of their layer
+    this.camera.far = Math.max(reach * 1.2 + 32, far * 1.05, this.settings.clouds ? Math.hypot(cloudRange, CLOUD_HEIGHT) : 0);
     this.camera.updateProjectionMatrix();
 
     this.highlight.visible = !!target;
@@ -225,8 +236,12 @@ export class Renderer {
     const info = this.gl.info.render;
     this.stats.sections = this.sections.size;
     this.stats.triangles = info.triangles;
+    this.stats.farTriangles = this.farLand.triangleCount;
   }
 }
+
+/** How far distant land reaches: four times the view distance, between 512 and 1536 blocks. */
+function distantRange(reach) { return Math.min(1536, Math.max(512, reach * 4)); }
 
 function toGeometry(d) {
   const g = new THREE.BufferGeometry();

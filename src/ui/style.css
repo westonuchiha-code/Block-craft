@@ -128,3 +128,7 @@ canvas#view { position: fixed; inset: 0; width: 100vw; height: 100vh; display: b
 .inv-detail .needs { margin-top: 0.6em; font-size: 0.85em; text-align: left; }
 .inv-detail .needs .ok { color: #9fd69a; }
 .inv-detail .needs .short { color: #e89a8a; }
+
+/* a tool's wear, under its picture */
+.wear { position: absolute; left: 12%; right: 12%; bottom: 8%; height: 0.14em; background: rgba(0,0,0,0.7); }
+.wear i { display: block; height: 100%; }

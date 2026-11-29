@@ -8,6 +8,7 @@
 import { KINDS, itemOf } from '../items/items.js';
 import { RECIPES, timesMakeable, make, have, ingredientName } from '../items/recipes.js';
 import { itemIcon } from './icons.js';
+import { wearBar } from './hud.js';
 
 const COLUMNS = 8;
 const TABS = [...KINDS, { kind: 'craft', label: 'Crafting' }];
@@ -99,6 +100,8 @@ export class InventoryScreen {
       if (icon) cell.appendChild(icon);
       const c = document.createElement('span'); c.className = 'count'; c.textContent = this.inventory.count(key);
       cell.appendChild(c);
+      const uses = this.inventory.usesLeft(key);
+      if (uses && uses[0] < uses[1]) cell.appendChild(wearBar(uses[0] / uses[1]));
       cell.addEventListener('click', () => { this.focus = i; this.assigning = false; this.nav('confirm'); });
       grid.appendChild(cell);
     });
@@ -111,7 +114,8 @@ export class InventoryScreen {
       if (icon) detail.appendChild(icon);
       detail.insertAdjacentHTML('beforeend', `<div class="name"></div><div class="sub"></div>`);
       detail.querySelector('.name').textContent = it.name;
-      detail.querySelector('.sub').textContent = `${this.inventory.count(key)} carried`;
+      const uses = this.inventory.usesLeft(key);
+      detail.querySelector('.sub').textContent = `${this.inventory.count(key)} carried${uses ? `  ·  ${uses[0]} of ${uses[1]} uses left` : ''}`;
     }
 
     this.renderHotbar();

@@ -99,6 +99,25 @@ define('glass',     { name: 'Glass', render: 'glass', textures: { all: 'glass' }
 define('glowstone', { name: 'Glowstone', textures: { all: 'glowstone' }, hardness: 0.5, light: 15 });
 define('torch',     { name: 'Torch', render: 'torch', textures: { all: 'torch' }, solid: false, hardness: 0, light: 14 });
 
+// ---- how blocks break (the first version's numbers) ----
+// hits: bare-hand hits to break it (a hit is a quarter of a second of holding the button); tool: the kind that is quicker on it;
+// needsTier: the pickaxe tier needed to get anything from it (1 wood, 2 stone, 3 iron, 4 mithril). Rules are in items/tools.js.
+const BREAKING = {
+  stone: [9, 'pickaxe', 1], andesite: [9, 'pickaxe', 1], granite: [9, 'pickaxe', 1], diorite: [9, 'pickaxe', 1], mossy_rock: [9, 'pickaxe', 1],
+  tuff: [8, 'pickaxe', 1], cobblestone: [10, 'pickaxe', 1], obsidian: [30, 'pickaxe', 4],
+  coal_ore: [11, 'pickaxe', 1], iron_ore: [12, 'pickaxe', 2], mithril_ore: [16, 'pickaxe', 3], adamantite_ore: [20, 'pickaxe', 4],
+  terracotta: [7, 'pickaxe', 1], light_terracotta: [7, 'pickaxe', 1], red_terracotta: [7, 'pickaxe', 1],
+  sandstone: [6, 'pickaxe', null], red_sandstone: [6, 'pickaxe', null], ice: [3, 'pickaxe', null],
+  dirt: [4.5, 'shovel', null], grass: [4.5, 'shovel', null], sand: [4, 'shovel', null], red_sand: [4, 'shovel', null],
+  gravel: [5, 'shovel', null], snow: [2, 'shovel', null],
+  cactus: [2, null, null], glass: [2, null, null], glowstone: [2, null, null], tall_grass: [0, null, null], torch: [0, null, null],
+};
+for (const w of WOODS) Object.assign(BREAKING, { [`${w}_log`]: [8, 'axe', null], [`${w}_planks`]: [6, 'axe', null], [`${w}_leaves`]: [2, 'sword', null] });
+for (const b of BLOCKS) {
+  const [hits, tool, needsTier] = BREAKING[b.key] ?? [b.hardness === Infinity ? Infinity : 6, null, null];   // bedrock and liquids: never
+  Object.assign(b, { hits, tool, needsTier });
+}
+
 // ---- quick lookups by id, for the hot loops (meshing, collision, light) ----
 export const IS_SOLID = Uint8Array.from(BLOCKS, b => (b.solid ? 1 : 0));
 export const IS_OPAQUE = Uint8Array.from(BLOCKS, b => (b.opaque ? 1 : 0));

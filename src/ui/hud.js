@@ -34,6 +34,8 @@ export class Hud {
         const n = inventory.count(key);
         if (!n) slot.classList.add('empty');
         if (n > 1 || !n) { const c = document.createElement('span'); c.className = 'count'; c.textContent = n; slot.appendChild(c); }
+        const uses = inventory.usesLeft(key);                       // a tool's wear: a bar that shrinks and turns red
+        if (uses && uses[0] < uses[1]) slot.appendChild(wearBar(uses[0] / uses[1]));
       }
       this.hotbarEl.appendChild(slot);
       return slot;
@@ -66,4 +68,14 @@ export class Hud {
     this.fpsEl.style.display = text ? 'block' : 'none';
     if (text) this.fpsEl.textContent = text;
   }
+}
+
+/** A thin bar showing how much use a tool has left (green when new, red when nearly gone). */
+export function wearBar(fraction) {
+  const bar = document.createElement('div'), fill = document.createElement('i');
+  bar.className = 'wear';
+  fill.style.width = `${Math.max(4, Math.round(fraction * 100))}%`;
+  fill.style.background = `hsl(${Math.round(fraction * 120)}, 70%, 50%)`;
+  bar.appendChild(fill);
+  return bar;
 }

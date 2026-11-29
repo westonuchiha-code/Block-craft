@@ -27,7 +27,7 @@ with sync_playwright() as p:
         if page.evaluate("()=>!!game.target"): break
     t = page.evaluate("()=>game.target && [game.target.x, game.target.y, game.target.z, game.target.id]")
     r['target'] = t
-    page.evaluate("()=>{ hold.attack=true; }")
+    page.evaluate("()=>{ game.inventory.add('wooden_pickaxe'); game.selected=game.inventory.hotbar.indexOf('wooden_pickaxe'); hold.attack=true; }")   # stone needs a pickaxe
     for _ in range(20):                                     # (frames are slow in this software renderer: wait for the block, not a fixed time)
         page.wait_for_timeout(500)
         if page.evaluate(f"()=>game.world.getBlock({t[0]},{t[1]},{t[2]})") == 0: break

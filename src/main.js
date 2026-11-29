@@ -15,6 +15,7 @@ import { Hud } from './ui/hud.js';
 import { InventoryScreen } from './ui/inventory.js';
 import { Inventory } from './items/inventory.js';
 import { itemOf } from './items/items.js';
+import { heldTool, canHarvest, suits, breakSeconds, hitsNeeded } from './items/tools.js';
 import { loadSettings, saveSettings, settingChanged } from './settings.js';
 import { listWorlds, loadChunks, saveWorld, deleteWorld } from './save/storage.js';
 import { newWorldRecord, currentBlockKeys, packChunk, unpackChunks } from './save/saves.js';
@@ -22,7 +23,6 @@ import { newWorldRecord, currentBlockKeys, packChunk, unpackChunks } from './sav
 const REACH = 5;                                // how far away a block can be touched
 const PLACE_REPEAT = 0.22;                      // seconds between blocks placed while the button is held
 const PHYSICS_STEP = 1 / 120;
-const BREAK_SPEEDUP = 3;                        // until tools are back, everything breaks three times faster than by bare hand
 const AUTOSAVE_SECONDS = 30;
 
 
@@ -305,28 +305,42 @@ class Game {
     this.updatePlacing(dt, s);
   }
 
-  /** Hold the attack button on a block to break it. The time it takes depends on the block's hardness. */
+  /**
+   * Hold the attack button on a block to break it. How long it takes depends on the block and the tool in hand (items/tools.js);
+   * rock broken without a good enough pickaxe gives nothing.
+   */
   updateBreaking(dt, s) {
     const t = this.target;
     if (!s.attack || !t) { this.breaking = null; this.hud.setBreaking(null); return; }
-    if (!this.breaking || this.breaking.x !== t.x || this.breaking.y !== t.y || this.breaking.z !== t.z) this.breaking = { x: t.x, y: t.y, z: t.z, progress: 0 };
-    const hardness = BLOCKS[t.id].hardness / BREAK_SPEEDUP;
-    if (!isFinite(hardness)) { this.hud.setBreaking(null); return; }
-    this.breaking.progress += hardness > 0 ? dt / hardness : 1;
-    this.hud.setBreaking(Math.min(1, this.breaking.progress));
-    if (this.breaking.progress >= 1) {
-      this.breakBlock(t.x, t.y, t.z);
-      if (this.world.getBlock(t.x, t.y + 1, t.z) === BLOCK.torch) this.breakBlock(t.x, t.y + 1, t.z);   // it stood on this
-      this.breaking = null;
-      this.hud.setBreaking(null);
+    const tool = heldTool(this.inventory, this.selected), block = BLOCKS[t.id];
+    if (!this.breaking || this.breaking.x !== t.x || this.breaking.y !== t.y || this.breaking.z !== t.z || this.breaking.tool !== tool) {
+      this.breaking = { x: t.x, y: t.y, z: t.z, tool, progress: 0 };
     }
+    const seconds = breakSeconds(block, tool);
+    if (!isFinite(seconds)) { this.hud.setBreaking(null); return; }   // bedrock
+    this.breaking.progress += dt / seconds;
+    this.hud.setBreaking(Math.min(1, this.breaking.progress));
+    if (this.breaking.progress < 1) return;
+    const harvest = canHarvest(block, tool);
+    this.breakBlock(t.x, t.y, t.z, harvest);
+    if (this.world.getBlock(t.x, t.y + 1, t.z) === BLOCK.torch) this.breakBlock(t.x, t.y + 1, t.z);   // it stood on this
+    if (!harvest && !this.toldNeedsPickaxe) {
+      this.hud.toast(`${block.name} gives nothing without ${block.needsTier > 1 ? 'a stone pickaxe or better' : 'a pickaxe'}`, 3500);
+      this.toldNeedsPickaxe = true;
+    }
+    if (suits(block, tool) && this.inventory.wearOut(tool.key)) this.hud.toast(`Your ${tool.name} broke`, 2500);
+    this.breaking = null;
+    this.hud.setBreaking(null);
   }
 
-  /** Break a block: it goes, and what it drops goes into the inventory. */
-  breakBlock(x, y, z) {
+  /** The block definition for a key (for tests and the console). */
+  blockByKey(key) { return BLOCKS[BLOCK[key]]; }
+
+  /** Break a block: it goes, and (if harvested) what it drops goes into the inventory. */
+  breakBlock(x, y, z, harvest = true) {
     const b = BLOCKS[this.world.getBlock(x, y, z)];
     this.world.setBlock(x, y, z, BLOCK.air);
-    if (b.drops && Math.random() < b.dropChance) this.inventory.add(b.drops);
+    if (harvest && b.drops && Math.random() < b.dropChance) this.inventory.add(b.drops);
   }
 
   /** Press (or hold) use to place the selected block against the face being pointed at. */
@@ -366,3 +380,4 @@ class Game {
 window.game = new Game();
 window.BLOCK = BLOCK;            // (block ids by key, for tests and the browser console)
 window.LIGHT_TABLES = { LIGHT_OF, LIGHT_PASS };   // for tests: light rules
+window.TOOL_RULES = { hitsNeeded, canHarvest, itemOf, Inventory };   // for tests: breaking rules

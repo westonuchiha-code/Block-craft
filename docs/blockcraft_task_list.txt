@@ -970,3 +970,18 @@ DONE  CRAFTING (rebuild, phase 4). The Crafting tab in the inventory screen (LB 
       without cobblestone makes nothing; coal ore gives coal; tall grass gives fibre 77 times in 200). The controller tests now hold
       each button until it has acted (presses no longer fall between slow frames). All 8 rebuild tests pass.
       Picture: proof/rebuild_crafting.png.
+DONE  TOOLS AND BREAKING (rebuild, phase 4), the first version's rules and numbers:
+      - every block takes a number of bare-hand hits (dirt 5, log 8, stone 9, cobblestone 10, coal ore 11, iron ore 12; plants and
+        torches 1); holding the button lands a hit every quarter of a second (so dirt 1.25 s, a log 2 s, stone by hand 6.75 s)
+      - the right kind of tool divides the hits by its material's power: wood 1.25, stone 1.7 (iron 2.5, mithril 3.4, adamantite
+        4.5 later). Stone: 8 hits with a wooden pickaxe (2 s), 6 with a stone one. Pickaxe for rock and ores, shovel for dirt,
+        sand, gravel and snow, axe for logs and planks, sword for leaves.
+      - rock and ores need a pickaxe to give anything (iron ore a stone pickaxe or better; mithril and adamantite higher); hit
+        with anything else they take three times as long and drop nothing. A one-time notice says so the first time.
+      - nothing solid goes in one hit except soft ground under a top-tier shovel (your rule)
+      - tools wear by one per block they suit; wooden tools last 59 uses, stone 131. A worn tool breaks ("Your Wooden Pickaxe
+        broke"). The hotbar and inventory show a wear bar (green to red), the inventory says "n of 59 uses left". Wear is saved.
+      Code: src/items/tools.js; breaking table in src/world/blocks.js; wear in src/items/inventory.js.
+      Test: tests2/tools.py (14 hit counts; stone by hand 6.75 s and nothing; with a wooden pickaxe 2 s and a cobblestone, 58 of 59
+      uses left; a worn pickaxe breaks; wear survives a save). play.py now breaks its stone with a wooden pickaxe. All 9 pass.
+      This makes the start of a world Minecraft-like: punch trees, make planks, sticks and a wooden pickaxe before mining stone.

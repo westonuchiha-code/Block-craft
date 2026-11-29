@@ -5,6 +5,8 @@ This is the new game, phase 1 of the overhaul. It is only the foundation: a worl
 [ ] Controller: can you get round every menu with the D-pad and A / B without touching anything else? Is anything too small?
 [ ] Look speed and feel of the right stick (Settings > Controller look speed). Is the curve right?
 [ ] Day, sunset and night: night is meant to be dark but playable. Right?
+[ ] HAND (new): your held item (or arm) shows at the bottom right and swings when you mine. Does it sit where it should on the TV?
+    Too big, too small?
 [ ] FISHING (new): make a rod (Crafting: 3 sticks + 2 string; string is 3 plant fibre from tall grass). Hold it, LT to cast into
     water, wait, LT when it bites, then hold LT to keep the green bar on the fish. Too hard, too easy? Is the bobber easy to see?
     Try different biomes and the sea for different fish.

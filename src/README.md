@@ -58,7 +58,7 @@ simulated controller). `views.py`, `water.py`, `biomes.py`, `mountains.py` and `
 Terrain, biomes, caves, ores, rock strata, five kinds of tree, tall grass, cactus, lakes and rivers, all as in the first version;
 the block art; a mesh renderer at native resolution with anti-aliasing, smooth lighting and corner shading, biome colours blended
 at the edges, fog, sky, sun, moon and stars, day and night; walking, sprinting, sneaking, swimming, flying; breaking and placing
-blocks; light from the sky and from torches, lava and glowstone; the title, pause, settings and loading screens; the hotbar.
+blocks with tools; the first-person hand; light from the sky and from torches, lava and glowstone; the title, pause, settings and loading screens; the hotbar.
 
 The inventory: breaking gives items, placing uses them; Y (Tab) opens the inventory screen.
 Saving: worlds are listed under Play, saved every 30 seconds, on pause and on quitting.

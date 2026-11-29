@@ -264,12 +264,27 @@ class Game {
       const p = this.player, bob = this.state === 'playing' && this.settings.viewBob && p.onGround ? Math.sin(p.walked * 2.2) * 0.035 : 0;
       const view = { x: p.x, y: p.eyeY + bob, z: p.z, yaw: p.yaw, pitch: p.pitch };
       if (this.state === 'loading') this.renderer.prepare(view);
-      else this.renderer.render(view, this.time, this.state === 'playing' ? this.target : null);
+      else {
+        this.updateHand(dt);
+        this.renderer.render(view, this.time, this.state === 'playing' ? this.target : null);
+      }
     } else {
       this.renderer.gl.setClearColor(0x0b0d10);
       this.renderer.gl.clear();
     }
     this.countFrame(now);
+  }
+
+  /** The hand at the bottom right: what is held, swinging while breaking or when placing, lit like where the player stands. */
+  updateHand(dt) {
+    const hand = this.renderer.hand, key = this.inventory.hotbar[this.selected], p = this.player;
+    hand.setItem(key && this.inventory.has(key) ? key : null);
+    if (this.state === 'playing') {
+      const s = this.input.state;
+      if ((s.attack && this.target && !this.fishing.reeling) || s.usePressed) hand.startSwing();
+    }
+    const bob = this.settings.viewBob && p.onGround && this.state === 'playing' ? Math.sin(p.walked * 2.2) : 0;
+    hand.update(dt, bob, this.renderer.lightAt(p.x, p.eyeY, p.z));
   }
 
   updateLoading() {

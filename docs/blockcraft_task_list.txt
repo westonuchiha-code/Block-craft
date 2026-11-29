@@ -1002,3 +1002,13 @@ DONE  FISHING (his request). With the fishing rod (3 sticks + 2 string) in hand,
       Code: src/play/fishing.js, src/items/fish.js, src/ui/fishgame.js. Test: tests2/fishing.py. All 10 rebuild tests pass.
       Picture: proof/rebuild_fishing.png (a bite; the catch mini-game). Not yet: fish you can see swimming (with creatures), a held
       rod in your hand (the held-item view is not rebuilt yet), sounds.
+DONE  FIRST-PERSON HAND (rebuild). What you hold shows at the bottom right, as Minecraft shows it, using Minecraft's own first-person
+      placements (worked out for the first version): tools, sticks, the fishing rod, plants and torches as their 16 x 16 picture one
+      pixel thick; blocks as a small cube with their real textures; the bare arm (a 4 x 12 x 4 pixel box with a sleeve cuff) when
+      the slot is empty. It swings while breaking and when placing or casting (Minecraft's swing curve, 0.3 s), dips and rises when
+      you change item, bobs a little while walking, and is lit like the spot you stand in (dark in caves, warm by a torch). It is
+      drawn over the world with its own 70-degree camera, so it never pokes into walls.
+      One fix on the way: the first version's tool turn (+90) showed pickaxes mirrored here (head pointing out of the screen);
+      Minecraft's own -90 puts the head pointing in, as in Minecraft.
+      Code: src/render/hand.js. Picture: proof/rebuild_hand.png (bare arm, planks, stone pickaxe, torch, fishing rod, a swing).
+      All 10 rebuild tests pass.

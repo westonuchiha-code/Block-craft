@@ -10,6 +10,7 @@ import { createSky } from './sky.js';
 import { createClouds, CLOUD_HEIGHT, CLOUD_RANGE } from './clouds.js';
 import { FarLand } from './farland.js';
 import { Shadows, SHADOW_LAYER } from './shadows.js';
+import { Hand } from './hand.js';
 import { meshSection, LIQUID_DROP } from './mesher.js';
 import { BLOCK } from '../world/blocks.js';
 
@@ -31,6 +32,7 @@ export class Renderer {
     this.sky = createSky(this.scene);
     this.clouds = createClouds(this.scene);
     this.farLand = new FarLand(this.scene, this.textures.tiles);
+    this.hand = new Hand(this.textures.tiles);
     this.world = null;
     /** @type {Map<string, {solid?: THREE.Mesh, liquid?: THREE.Mesh}>} */
     this.sections = new Map();
@@ -56,6 +58,18 @@ export class Renderer {
     this.gl.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    this.hand?.setAspect(w / h);
+  }
+
+  /**
+   * How bright the spot at the eye is, 0..1 for the sky part (after the time of day) and for block light: what the hand and
+   * other things drawn without the world's shader are lit by.
+   */
+  lightAt(x, y, z) {
+    if (!this.world) return { sky: 1, glow: 0 };
+    const b = this.world.lighting.get(Math.floor(x), Math.floor(y), Math.floor(z));
+    const curve = l => l / (3 - 2 * l);
+    return { sky: curve((b >> 4) / 15) * (0.2 + 0.8 * this.materials.uniforms.daylight.value), glow: curve((b & 15) / 15) };
   }
 
   // ---- the world ----
@@ -243,8 +257,9 @@ export class Renderer {
 
     this.gl.render(this.scene, this.camera);
     const info = this.gl.info.render;
-    this.stats.sections = this.sections.size;
     this.stats.triangles = info.triangles;
+    this.hand.render(this.gl);
+    this.stats.sections = this.sections.size;
     this.stats.farTriangles = this.farLand.triangleCount;
   }
 }

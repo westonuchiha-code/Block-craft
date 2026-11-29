@@ -30,6 +30,7 @@ item('coal',        { name: 'Coal', icon: 'item_coal' });
 item('plant_fibre', { name: 'Plant Fibre', icon: 'item_plant_fibre' });
 item('string',      { name: 'String', icon: 'item_string' });
 item('leather',     { name: 'Leather', icon: 'item_leather' });
+item('bone',        { name: 'Bone', icon: 'item_bone' });
 
 // ---- tools (what each can do comes with the tools-and-breaking update; tier decides what it can mine) ----
 //   type: pickaxe / axe / shovel / sword / hoe;  speed: how much faster than a bare hand on what it suits;  durability: uses

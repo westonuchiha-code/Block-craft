@@ -158,6 +158,12 @@ export function buildItemTiles(add) {
     shape.forEach((row, y) => [...row].forEach((c, x) => { if (c === '#') t.set(x + 1, y + 3, (x * 5 + y * 3) % 7 === 0 ? [120, 76, 40] : [150, 98, 56]); }));
     add('item_leather', t); }
 
+  // a bone: a diagonal shaft with knobbly ends
+  { const t = blank();
+    for (let k = 0; k <= 8; k++) { t.set(4 + k, 11 - k, [226, 220, 200]); t.set(5 + k, 11 - k, [196, 190, 170]); }
+    for (const [x, y] of [[2, 12], [3, 13], [3, 11], [4, 13], [2, 11], [12, 2], [13, 3], [14, 3], [13, 1], [12, 3]]) t.set(x, y, [236, 232, 216]);
+    add('item_bone', t); }
+
   // a fish skewer: two browned fish chunks on a stick
   { const t = blank();
     for (let k = 0; k <= 12; k++) t.set(2 + k, 14 - k, [150, 112, 66]);

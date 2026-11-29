@@ -42,7 +42,10 @@ function parts(kind, key, colours) {
   if (cache.has(id)) return cache.get(id);
   const out = kind.model.map(([name, centre, size, colour]) => {
     const c = typeof colour === 'string' ? colours[colour] : colours?.[name] ?? colour;
-    const pivot = name.startsWith('leg') ? [centre[0], centre[1] + size[1] / 2, centre[2]]
+    const hangs = name.startsWith('leg') || name.startsWith('arm');            // swings from its top
+    const pivot = hangs && size[0] > size[1] ? [centre[0] - Math.sign(centre[0]) * size[0] / 2, centre[1], centre[2]]   // a sideways leg (spider): from its inner end
+      : hangs ? [centre[0], centre[1] + size[1] / 2, centre[2]]
+      : name.startsWith('wing') ? [centre[0] - Math.sign(centre[0]) * size[0] / 2, centre[1], centre[2]]
       : name === 'head' ? [centre[0], centre[1], centre[2] + size[2] / 2] : centre;
     return { name, pivot, geometry: boxGeometry(size, [centre[0] - pivot[0], centre[1] - pivot[1], centre[2] - pivot[2]], c, name.length * 7) };
   });
@@ -94,11 +97,14 @@ export function buildModel(kind, key, colours) {
     uniforms: { tint: { value: new THREE.Color(1, 1, 1) }, fogColour: fogUniforms.fogColour, fogNear: fogUniforms.fogNear, fogFar: fogUniforms.fogFar },
   });
   material.color = material.uniforms.tint.value;                  // (so callers can set the tint as material.color)
+  // eyes keep their own colour whatever the light, so a spider's red eyes and a bat's yellow ones glow in the dark
+  const eyes = material.clone();
+  eyes.uniforms.fogColour = material.uniforms.fogColour; eyes.uniforms.fogNear = material.uniforms.fogNear; eyes.uniforms.fogFar = material.uniforms.fogFar;
   const group = new THREE.Group(), part = {};
   for (const p of parts(kind, key, colours)) {
     const pivot = new THREE.Group();
     pivot.position.set(p.pivot[0] * PX, p.pivot[1] * PX, p.pivot[2] * PX);
-    pivot.add(new THREE.Mesh(p.geometry, material));
+    pivot.add(new THREE.Mesh(p.geometry, p.name.startsWith('eye') ? eyes : material));
     group.add(pivot);
     part[p.name] = pivot;
   }

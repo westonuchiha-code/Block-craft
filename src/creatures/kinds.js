@@ -3,13 +3,19 @@
 //   behaviour  'grazer'   wanders and grazes; runs off when hurt (or, if shy, when the player comes near quickly)
 //              'defender' wanders; when hurt it charges the player for a while, then calms down
 //              'swimmer'  swims about in water (ambient fish: they cannot be hit; catch them with a rod)
+//              'hostile'  wanders; when the player comes within `aggro` blocks it hunts them for `memory` seconds, biting
+//                         (bite points, every `cooldown` seconds, within `reach`); climbs: it can go up walls
+//              'flyer'    like hostile, but flies freely through the air (bats)
+//   night      only out at night or in dark places (caves), and gone from the surface by day
 //   size       [width, height] of its body box for collisions, in blocks
 //   health     hit points (a bare hand does 1, a stone sword 5)
 //   speed      walking speed; run: when fleeing or charging (blocks per second)
 //   biomes     biome keys it spawns in (on grass or snow, by day); max: how many near the player at once; group: [min, max]
 //   drops      [item key, min, max]
+//   level      hostile creatures are tougher further from where the world began (see creatures.js: dangerLevel)
 //   model      boxes: [name, [x, y, z] centre, [w, h, d] size, colour], in pixels (16 to a block), facing -z (forward)
-//              colours: [r, g, b]; a part named leg* swings when it walks, head bobs when it grazes
+//              colours: [r, g, b]; parts named leg* and arm* swing from their top when it walks; head bobs when it
+//              grazes; wing* flap
 export const KINDS = {
   deer: {
     name: 'Deer', behaviour: 'grazer', shy: true, size: [0.8, 1.3], health: 10, speed: 2.2, run: 6.5,
@@ -46,6 +52,57 @@ export const KINDS = {
       ['earL', [-3, 12.5, -8], [2, 2, 1], [70, 52, 42]], ['earR', [3, 12.5, -8], [2, 2, 1], [70, 52, 42]],
       ['legFL', [-3, 2, -4.5], [3, 4, 3], [70, 54, 44]], ['legFR', [3, 2, -4.5], [3, 4, 3], [70, 54, 44]],
       ['legBL', [-3, 2, 4.5], [3, 4, 3], [70, 54, 44]], ['legBR', [3, 2, 4.5], [3, 4, 3], [70, 54, 44]],
+    ],
+  },
+  // ---- the first version's hostile creatures (its numbers) ----
+  bear: {
+    name: 'Bear', behaviour: 'hostile', size: [1.2, 1.3], health: 30, speed: 1.9, run: 5.4, bite: 4, reach: 1.7, cooldown: 1.6,
+    aggro: 5, memory: 25, biomes: ['forest', 'autumn', 'highlands'], max: 2, group: [1, 1], drops: [['leather', 2, 3], ['raw_boar', 2, 4]],
+    model: [
+      ['body', [0, 12, 0], [14, 13, 20], [96, 66, 44]], ['head', [0, 15, -13], [10, 9, 8], [90, 62, 42]],
+      ['snout', [0, 13, -18], [5, 4, 3], [150, 120, 90]], ['nose', [0, 14.5, -19.6], [2, 1.5, 1], [30, 22, 18]],
+      ['earL', [-4, 20, -12], [3, 2, 2], [80, 54, 36]], ['earR', [4, 20, -12], [3, 2, 2], [80, 54, 36]],
+      ['legFL', [-4.5, 3, -6.5], [5, 6, 5], [82, 56, 38]], ['legFR', [4.5, 3, -6.5], [5, 6, 5], [82, 56, 38]],
+      ['legBL', [-4.5, 3, 6.5], [5, 6, 5], [82, 56, 38]], ['legBR', [4.5, 3, 6.5], [5, 6, 5], [82, 56, 38]],
+    ],
+  },
+  spider: {
+    name: 'Giant Spider', behaviour: 'hostile', night: true, climbs: true, size: [1.2, 0.8], health: 14, speed: 2.7, run: 6, bite: 2,
+    reach: 1.6, cooldown: 1.0, aggro: 12, memory: 18, max: 4, group: [1, 3], drops: [['string', 1, 3]],
+    model: [
+      ['body', [0, 6, -2], [7, 5, 6], [44, 38, 34]], ['abdomen', [0, 7, 6], [9, 7, 10], [52, 44, 40]],
+      ['head', [0, 6, -7], [6, 5, 4], [40, 34, 30]], ['eyeL', [-1.5, 7, -9.1], [1, 1, 0.5], [230, 40, 30]], ['eyeR', [1.5, 7, -9.1], [1, 1, 0.5], [230, 40, 30]],
+      ...[-1, 1].flatMap(side => [-4, -1.5, 1, 3.5].map((z, i) => [`leg${side < 0 ? 'L' : 'R'}${i}`, [side * 6, 3.5, z], [5, 1.5, 1.5], [36, 30, 26]])),
+    ],
+  },
+  zombie: {
+    name: 'Zombie', behaviour: 'hostile', night: true, size: [0.6, 1.9], health: 22, speed: 1.5, run: 3.6, bite: 4, reach: 1.6,
+    cooldown: 1.3, aggro: 12, memory: 25, max: 3, group: [1, 3], drops: [['bone', 0, 1]], armsForward: true,
+    model: [
+      ['head', [0, 28, 0], [8, 8, 8], [100, 140, 90]], ['eyeL', [-2, 28.5, -4.1], [2, 1, 0.5], [30, 40, 30]], ['eyeR', [2, 28.5, -4.1], [2, 1, 0.5], [30, 40, 30]],
+      ['body', [0, 18, 0], [8, 12, 4], [60, 110, 140]],
+      ['armL', [-6, 18, 0], [4, 12, 4], [100, 140, 90]], ['armR', [6, 18, 0], [4, 12, 4], [100, 140, 90]],
+      ['legL', [-2, 6, 0], [4, 12, 4], [60, 60, 120]], ['legR', [2, 6, 0], [4, 12, 4], [60, 60, 120]],
+    ],
+  },
+  skeleton: {
+    name: 'Skeleton', behaviour: 'hostile', night: true, size: [0.6, 1.9], health: 16, speed: 2.1, run: 5.4, bite: 3, reach: 1.6,
+    cooldown: 1.1, aggro: 14, memory: 20, max: 3, group: [1, 2], drops: [['bone', 1, 3]],
+    model: [
+      ['head', [0, 28, 0], [8, 8, 8], [214, 210, 196]], ['eyeL', [-2, 28.5, -4.1], [2, 2, 0.5], [30, 28, 26]], ['eyeR', [2, 28.5, -4.1], [2, 2, 0.5], [30, 28, 26]],
+      ['body', [0, 18, 0], [8, 12, 2], [200, 196, 182]],
+      ['armL', [-5, 18, 0], [2, 12, 2], [206, 202, 188]], ['armR', [5, 18, 0], [2, 12, 2], [206, 202, 188]],
+      ['legL', [-2, 6, 0], [2, 12, 2], [200, 196, 182]], ['legR', [2, 6, 0], [2, 12, 2], [200, 196, 182]],
+    ],
+  },
+  bat: {
+    name: 'Giant Bat', behaviour: 'flyer', night: true, size: [0.6, 0.5], health: 6, speed: 3.6, run: 7.2, bite: 2, reach: 1.2,
+    cooldown: 0.8, aggro: 12, memory: 15, max: 6, group: [2, 4], drops: [['leather', 0, 1]],
+    model: [
+      ['body', [0, 4, 0], [4, 5, 4], [60, 46, 40]], ['head', [0, 7.5, -1], [4, 3, 3], [56, 42, 36]],
+      ['earL', [-1.5, 9.5, -1], [1, 2, 1], [56, 42, 36]], ['earR', [1.5, 9.5, -1], [1, 2, 1], [56, 42, 36]],
+      ['eyeL', [-1, 7.5, -2.6], [1, 1, 0.5], [230, 200, 60]], ['eyeR', [1, 7.5, -2.6], [1, 1, 0.5], [230, 200, 60]],
+      ['wingL', [-6, 5, 0], [8, 1, 5], [44, 34, 30]], ['wingR', [6, 5, 0], [8, 1, 5], [44, 34, 30]],
     ],
   },
   fish: {

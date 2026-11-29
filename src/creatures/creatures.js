@@ -3,6 +3,8 @@
 //
 // Land animals spawn by day on grass or snow 24-64 blocks from the player, in groups, up to each kind's limit, and are let go
 // beyond 96 blocks. Fish swim in schools in water 8-28 blocks away, coloured as one of the fish caught there.
+// Hostile night creatures spawn in the dark (on the surface at night, and in caves at any hour) 16-40 blocks away, at most
+// MAX_HOSTILE at once; on the surface they leave once the sun is up. They are tougher further from where the world began.
 // (They are not saved: wildlife comes and goes as the player travels.)
 import * as THREE from 'three';
 import { KINDS } from './kinds.js';
@@ -17,6 +19,11 @@ const SPAWN_EVERY = 1.5;                      // seconds between spawn attempts
 const LAND_SPAWN = [24, 64], LAND_KEEP = 96;
 const FISH_SPAWN = [8, 28], FISH_KEEP = 44;
 const HURT_FLASH = 0.35;
+const HOSTILE_SPAWN = [16, 40], HOSTILE_KEEP = 64, MAX_HOSTILE = 8;
+const NIGHT_KINDS = [['spider', 1.4], ['skeleton', 1.2], ['zombie', 1.2], ['bat', 1.1]];   // and how often each comes (the first version's weights)
+
+/** How dangerous a place is, 0-5: one level for every 450 blocks from where the world began (the first version's rule). */
+export const dangerLevel = (x, z) => Math.min(5, Math.floor(Math.hypot(x, z) / 450));
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const randInt = (a, b) => Math.floor(rand(a, b + 1));
@@ -39,7 +46,9 @@ export class Creatures {
     const k = KINDS[kind];
     const colours = extra.colours ?? null;
     const model = buildModel(k, kind, colours);
-    const c = { kind, k, x, y, z, vx: 0, vy: 0, vz: 0, yaw: Math.random() * Math.PI * 2, health: k.health, state: 'idle',
+    const level = k.aggro ? dangerLevel(x, z) : 0;
+    const c = { kind, k, x, y, z, vx: 0, vy: 0, vz: 0, yaw: Math.random() * Math.PI * 2, level, state: 'idle', home: [x, y, z], dayTime: 0,
+      health: Math.round(k.health * (1 + 0.35 * level)), bite: Math.round((k.bite ?? 0) * (1 + 0.25 * level) * 2) / 2,
       timer: rand(1, 4), target: null, model, hurt: 0, angry: 0, cooldown: 0, onGround: false, walk: 0, inWater: false, ...extra };
     this.scene.add(model.group);
     this.list.push(c);
@@ -52,7 +61,8 @@ export class Creatures {
     const g = world.generator;
     // land animals, by day
     if (daylight > 0.5) {
-      const kind = Object.keys(KINDS).filter(k => KINDS[k].biomes)[randInt(0, 2)];
+      const landKinds = Object.keys(KINDS).filter(k => KINDS[k].biomes && !KINDS[k].night);
+      const kind = landKinds[randInt(0, landKinds.length - 1)];
       const k = KINDS[kind];
       if (this.count(kind) < k.max) {
         const a = Math.random() * Math.PI * 2, d = rand(...LAND_SPAWN);
@@ -70,6 +80,7 @@ export class Creatures {
         }
       }
     }
+    this.trySpawnHostile(world, player, daylight);
     // fish, in schools
     if (this.count('fish') < KINDS.fish.max) {
       const a = Math.random() * Math.PI * 2, d = rand(...FISH_SPAWN);
@@ -88,6 +99,47 @@ export class Creatures {
     }
   }
 
+  /** Night creatures, in the dark: on the surface at night, or in a cave (any hour). */
+  trySpawnHostile(world, player, daylight) {
+    if (this.list.filter(c => c.k.night).length >= MAX_HOSTILE) return;
+    let total = 0; for (const [, w] of NIGHT_KINDS) total += w;
+    let r = Math.random() * total, kind = NIGHT_KINDS[0][0];
+    for (const [k, w] of NIGHT_KINDS) { if ((r -= w) < 0) { kind = k; break; } }
+    const k = KINDS[kind];
+    if (this.count(kind) >= k.max) return;
+    const a = Math.random() * Math.PI * 2, d = rand(...HOSTILE_SPAWN);
+    const x = Math.floor(player.x + Math.cos(a) * d), z = Math.floor(player.z + Math.sin(a) * d);
+    if (!world.isAreaLoaded(x, z, 0)) return;
+    const dark = (sx, sy, sz) => {
+      const b = world.lighting.get(sx, sy, sz);
+      return (b & 15) <= 6 && (b >> 4) * Math.max(daylight, 0.2) <= 6;          // little block light, and the sky (as lit now) dim
+    };
+    // a spot: a cave floor below the player's level, or (at night) the surface
+    let spot = null;
+    if (Math.random() < 0.5 || daylight > 0.3) {
+      for (let y = Math.floor(player.y) - 24; y < Math.floor(player.y) + 8 && !spot; y++) {
+        if (y < 3) continue;
+        if (IS_SOLID[world.getBlock(x, y - 1, z)] && world.getBlock(x, y, z) === BLOCK.air && world.getBlock(x, y + 1, z) === BLOCK.air
+            && (world.lighting.get(x, y, z) >> 4) < 12 && dark(x, y, z)) spot = [x, y, z];
+      }
+    } else {
+      const y = groundAt(world, x, z);
+      if (y !== null && dark(x, y, z)) spot = [x, y, z];
+    }
+    if (!spot) return;
+    for (let i = 0, n = randInt(...k.group); i < n; i++) {
+      const c = this.add(kind, spot[0] + 0.5 + rand(-1, 1), spot[1] + (k.behaviour === 'flyer' ? 1.5 : 0), spot[2] + 0.5 + rand(-1, 1));
+      if (k.behaviour !== 'flyer' && this.overlapsSolid(c, world)) this.remove(c);
+    }
+  }
+
+  overlapsSolid(c, world) {
+    const [w, h] = c.k.size, half = w / 2;
+    for (let bx = Math.floor(c.x - half); bx <= Math.floor(c.x + half); bx++) for (let by = Math.floor(c.y); by <= Math.floor(c.y + h); by++)
+      for (let bz = Math.floor(c.z - half); bz <= Math.floor(c.z + half); bz++) if (IS_SOLID[world.getBlock(bx, by, bz)]) return true;
+    return false;
+  }
+
   // ---- each frame ----
 
   /**
@@ -102,8 +154,15 @@ export class Creatures {
     this.schools = this.schools.filter(s => this.list.some(c => c.school === s));
     for (const c of this.list.slice()) {
       const far = Math.hypot(c.x - player.x, c.z - player.z);
-      if (far > (c.kind === 'fish' ? FISH_KEEP : LAND_KEEP) || !world.isAreaLoaded(c.x, c.z, 0)) { this.remove(c); continue; }
+      const keep = c.kind === 'fish' ? FISH_KEEP : c.k.night ? HOSTILE_KEEP : LAND_KEEP;
+      if (far > keep || !world.isAreaLoaded(c.x, c.z, 0)) { this.remove(c); continue; }
+      // night creatures under the open sky leave once the sun is up (out of sight, or after a while anyway)
+      if (c.k.night && daylight > 0.5 && (world.lighting.get(Math.floor(c.x), Math.floor(c.y + 0.5), Math.floor(c.z)) >> 4) >= 12) {
+        c.dayTime += dt;
+        if ((c.dayTime > 15 && far > 18) || c.dayTime > 40) { this.remove(c); continue; }
+      }
       if (c.k.behaviour === 'swimmer') this.swim(c, dt, world, player);
+      else if (c.k.behaviour === 'flyer') this.fly(c, dt, world, player, events);
       else this.think(c, dt, world, player, events);
       this.draw(c, dt, brightness(c.x, c.y + c.k.size[1] / 2, c.z));
     }
@@ -115,10 +174,14 @@ export class Creatures {
     const k = c.k, dx = player.x - c.x, dz = player.z - c.z, dist = Math.hypot(dx, dz);
     c.timer -= dt; c.cooldown = Math.max(0, c.cooldown - dt); c.angry = Math.max(0, c.angry - dt);
     let speed = 0, dir = null;
-    if (c.angry > 0) {                                                      // a defender charging the player
+    // a hostile creature notices a player who comes close (a flying player, the testing aid, is left alone)
+    if (k.aggro && !player.flying && !player.dead && c.angry <= 0 && Math.hypot(dist, player.y - c.y) < k.aggro) c.angry = k.memory;
+    if (k.aggro && (player.flying || player.dead)) c.angry = 0;
+    if (k.aggro && c.angry > 0 && dist > k.aggro * 2) c.angry -= dt * 3;   // it loses interest faster once the player is far
+    if (c.angry > 0) {                                                      // hunting (hostile) or charging (a hurt defender)
       dir = [dx / (dist || 1), dz / (dist || 1)]; speed = k.run;
-      if (dist < k.reach && Math.abs(player.y - c.y) < 1.6 && c.cooldown <= 0) { events.push({ bite: k.bite, from: c }); c.cooldown = k.cooldown; }
-      if (dist < k.reach * 0.8) speed = 0;
+      if (dist < k.reach && Math.abs(player.y - c.y) < 1.8 && c.cooldown <= 0) { events.push({ bite: c.bite || k.bite, from: c }); c.cooldown = k.cooldown; }
+      if (dist < k.reach * 0.8 && Math.abs(player.y - c.y) < 1.5) speed = 0;   // close enough (and level): stop and bite
     } else {
       if (k.shy && c.state !== 'flee' && (dist < 3.5 || (player.sprinting && dist < 9))) this.startFleeing(c, player);
       if (c.state === 'flee') {
@@ -146,7 +209,8 @@ export class Creatures {
       const ax = Math.floor(c.x + dir[0] * 0.9), az = Math.floor(c.z + dir[1] * 0.9), feet = Math.floor(c.y);
       let drop = 0;
       while (drop < 4 && !world.isSolid(ax, feet - 1 - drop, az) && world.getBlock(ax, feet - 1 - drop, az) !== BLOCK.water) drop++;
-      if (drop > 3 || world.getBlock(ax, feet - 1 - drop, az) === BLOCK.water || world.getBlock(ax, feet, az) === BLOCK.water) {
+      const maxDrop = c.angry > 0 ? 6 : 3;                                // hunting, it will jump down further
+      if (drop > maxDrop || world.getBlock(ax, feet - 1 - drop, az) === BLOCK.water || world.getBlock(ax, feet, az) === BLOCK.water) {
         speed = 0; if (c.state === 'walk') { c.state = 'idle'; c.timer = rand(0.5, 2); } else if (c.state === 'flee') { dir = [-dir[1], dir[0]]; speed = k.run * 0.7; }
       }
       if (speed > 0) c.yaw = turnTowards(c.yaw, Math.atan2(-dir[0], -dir[1]), dt * 8);
@@ -160,10 +224,12 @@ export class Creatures {
     }
     c.inWater = world.getBlock(Math.floor(c.x), Math.floor(c.y + 0.3), Math.floor(c.z)) === BLOCK.water;
     if (c.inWater) c.vy = Math.min(c.vy + 20 * dt, 2);                      // float up and paddle
+    else if (c.climbing && speed > 0) c.vy = 3.5;                           // up the wall (no falling while it climbs)
     else c.vy -= GRAVITY * dt;
     if (k.hops && c.onGround && speed > 0) c.vy = HOP;
     const blocked = this.move(c, world, c.vx * dt, c.vy * dt, c.vz * dt);
-    if (blocked && c.onGround && speed > 0) c.vy = STEP_JUMP;              // a block in the way: hop up onto it
+    if (blocked && c.onGround && speed > 0) { c.vy = STEP_JUMP; if (k.climbs) c.climbing = true; }   // a block in the way: hop up onto it
+    c.climbing = blocked && k.climbs && speed > 0 && !c.onGround || (blocked && k.climbs && speed > 0 && c.climbing);   // spiders climb walls
     c.walk += Math.hypot(c.vx, c.vz) * dt;
   }
 
@@ -211,6 +277,35 @@ export class Creatures {
     if (d > v) { s.x += dx / d * v; s.y += dy / d * v; s.z += dz / d * v; } else s.goal = null;
   }
 
+  /** A flyer (bat): flits about near where it came from; hunting, it darts at the player's head. */
+  fly(c, dt, world, player, events) {
+    const k = c.k, hx = player.x - c.x, hy = player.y + 1.4 - c.y, hz = player.z - c.z, dist = Math.hypot(hx, hy, hz);
+    c.cooldown = Math.max(0, c.cooldown - dt); c.angry = Math.max(0, c.angry - dt); c.timer -= dt;
+    if (!player.flying && !player.dead && c.angry <= 0 && dist < k.aggro) c.angry = k.memory;
+    if (player.flying || player.dead) c.angry = 0;
+    let goal;
+    if (c.angry > 0) {
+      goal = [player.x, player.y + 1.4, player.z];
+      if (dist < k.reach && c.cooldown <= 0) { events.push({ bite: c.bite, from: c }); c.cooldown = k.cooldown; c.timer = 0.6; }
+      if (c.timer > 0) goal = [c.x - hx, c.y + 1, c.z - hz];               // after a bite it pulls away for a moment
+    } else {
+      if (!c.target || c.timer <= 0 || Math.hypot(c.target[0] - c.x, c.target[1] - c.y, c.target[2] - c.z) < 0.8) {
+        c.target = [c.home[0] + rand(-7, 7), c.home[1] + rand(-1, 4), c.home[2] + rand(-7, 7)]; c.timer = rand(1.5, 4);
+      }
+      goal = c.target;
+    }
+    const dx = goal[0] - c.x, dy = goal[1] - c.y, dz = goal[2] - c.z, d = Math.hypot(dx, dy, dz) || 1;
+    const speed = c.angry > 0 ? k.run : k.speed, wobble = Math.sin(c.walk * 0.7) * 0.6;
+    const ease = 1 - Math.exp(-dt * 5);
+    c.vx += ((dx / d) * speed - c.vx) * ease; c.vy += ((dy / d + wobble) * speed - c.vy) * ease; c.vz += ((dz / d) * speed - c.vz) * ease;
+    const free = (x, y, z) => { const id = world.getBlock(Math.floor(x), Math.floor(y), Math.floor(z)); return !IS_SOLID[id] && id !== BLOCK.water; };
+    if (free(c.x + c.vx * dt, c.y, c.z)) c.x += c.vx * dt; else c.vx *= -0.5;
+    if (free(c.x, c.y, c.z + c.vz * dt)) c.z += c.vz * dt; else c.vz *= -0.5;
+    if (free(c.x, c.y + c.vy * dt, c.z) && free(c.x, c.y + c.vy * dt + 0.5, c.z)) c.y += c.vy * dt; else c.vy *= -0.5;
+    if (Math.hypot(c.vx, c.vz) > 0.2) c.yaw = turnTowards(c.yaw, Math.atan2(-c.vx, -c.vz), dt * 8);
+    c.walk += dt * 18;
+  }
+
   /** A fish follows its school's centre at its own offset, turning to face where it swims; it is gone if out of water. */
   swim(c, dt, world, player) {
     const s = c.school;
@@ -233,7 +328,18 @@ export class Creatures {
     m.group.rotation.y = c.yaw;
     const p = m.part;
     if (p.legFL) { p.legFL.rotation.x = swing; p.legBR.rotation.x = swing; p.legFR.rotation.x = -swing; p.legBL.rotation.x = -swing; }
-    if (p.head && c.kind !== 'fish') p.head.rotation.x = c.state === 'graze' ? -0.7 + Math.sin(performance.now() / 300) * 0.1 : 0;
+    if (p.legL) { p.legL.rotation.x = swing; p.legR.rotation.x = -swing; }                            // two legs: walking
+    if (p.armL) {                                                                                       // arms swing the other way (a zombie holds them out)
+      const out = c.k.armsForward ? -1.45 : 0;
+      p.armL.rotation.x = out - (c.k.armsForward ? 0.1 : 1) * swing; p.armR.rotation.x = out + (c.k.armsForward ? 0.1 : 1) * swing;
+    }
+    if (p.legL0) for (let i = 0; i < 4; i++) {                                                          // eight legs scuttling
+      const s2 = Math.sin(c.walk * 5 + i * 1.6) * 0.35 * Math.min(1, Math.hypot(c.vx, c.vz));
+      p[`legL${i}`].rotation.y = s2; p[`legR${i}`].rotation.y = -s2;
+      p[`legL${i}`].rotation.z = -0.35; p[`legR${i}`].rotation.z = 0.35;
+    }
+    if (p.wingL) { const f = Math.sin(c.walk) * 0.8; p.wingL.rotation.z = f; p.wingR.rotation.z = -f; }
+    if (p.head && c.kind !== 'fish') p.head.rotation.x = c.state === 'graze' && !c.angry ? -0.7 + Math.sin(performance.now() / 300) * 0.1 : 0;
     if (c.kind === 'fish') p.tail.rotation.y = Math.sin(c.walk) * 0.5;
     c.hurt = Math.max(0, c.hurt - dt);
     const k = Math.max(0.08, light);
@@ -269,6 +375,7 @@ export class Creatures {
       return c.k.drops.map(([key, lo, hi]) => [key, randInt(lo, hi)]).filter(([, n]) => n > 0);
     }
     if (c.k.behaviour === 'defender') c.angry = 10;
+    else if (c.k.aggro) c.angry = c.k.memory;                               // hostile: now it is after you
     else this.startFleeing(c);
     return null;
   }

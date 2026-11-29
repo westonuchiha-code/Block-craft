@@ -1053,3 +1053,19 @@ DONE  CREATURES, FIRST PART (rebuild): the creature framework and peaceful wildl
       per frame, so at low frame rates a hit sent an animal 8 blocks (now fades by time: under a block).
       Code: src/creatures/. Test: tests2/creatures.py. All 13 rebuild tests pass. Picture: proof/rebuild_creatures.png.
       Next: the first version's hostile creatures (spiders, zombies and skeletons at night; bears; cave bats).
+DONE  HOSTILE CREATURES (rebuild), the first version's beasts and numbers:
+        bear (woods, any time; only notices you within 5 blocks; 30 health, bites 4; leather and meat)
+        giant spider (night; climbs walls to reach you; 14, bites 2; 1-3 STRING, so spiders are another way to a fishing rod)
+        zombie (night; slow, arms out; 22, bites 4; sometimes a bone)       skeleton (night; 16, bites 3; 1-3 bones)
+        giant bat (night and caves; flies, darts in to bite and pulls away; 6, bites 2; sometimes leather)
+      - They notice you within their range (12-14 blocks; the bear 5), hunt you for 15-25 s (giving up sooner if you get far
+        away), and bite when close and level with you. Hit one and it comes for you.
+      - Night creatures spawn in the dark: on the surface at night, and in caves at any hour (dim sky light and no torch near),
+        16-40 blocks away, at most 8 at once. On the surface they leave once the sun is up.
+      - DANGER by distance (the first version's rule): one level per 450 blocks from where the world began, up to 5; each level
+        +35% health and +25% bite (at 1,400 blocks a zombie has 45 health and bites 7).
+      - Eyes glow in the dark (spiders red, bats yellow). Flying (the testing aid) is left alone.
+      Bugs found on the way: a spider stopped below you when it was close sideways even if you were 4 blocks up (it now keeps
+      coming and climbs); at low frame rates gravity cancelled its climb.
+      Test: tests2/hostiles.py. All 14 rebuild tests pass. Picture: proof/rebuild_hostiles.png (by day, and at night by torchlight).
+      Nights are now dangerous with no armour and no bed: those come next in the porting list.

@@ -372,6 +372,7 @@ class Game {
   /** The wildlife round the player: it moves, and the ones that fight back can hurt. */
   updateCreatures(dt) {
     const p = this.player, daylight = this.renderer.materials.uniforms.daylight.value;
+    p.dead = this.vitals.dead;                                    // (hostile creatures leave the dead alone)
     const light = (x, y, z) => { const l = this.renderer.lightAt(x, y, z); return Math.max(l.sky, l.glow); };
     for (const e of this.creatures.update(dt, this.world, p, daylight, light)) {
       this.vitals.hurt(e.bite);

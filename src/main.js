@@ -3,7 +3,7 @@
 //   player/   the player's body and what it points at                 input/    keyboard, mouse and controller
 //   ui/       screens, menus and the HUD                              settings.js  the player's settings
 //   save/     saved worlds (what is kept, and where)         items/    items, the inventory, crafting, tools
-//   play/     things the player does beyond walking and building (fishing)
+//   play/     survival and the things the player does beyond walking and building (health, hunger, death sacks, fishing)
 import { World } from './world/world.js';
 import { BLOCK, BLOCKS, IS_SOLID, LIGHT_OF, LIGHT_PASS } from './world/blocks.js';
 import { DAY_LENGTH_SECONDS, WORLD_HEIGHT } from './world/constants.js';
@@ -16,6 +16,8 @@ import { Hud } from './ui/hud.js';
 import { InventoryScreen } from './ui/inventory.js';
 import { FishGameView } from './ui/fishgame.js';
 import { Fishing } from './play/fishing.js';
+import { Vitals, AIR_SECONDS, MAX_FOOD } from './play/vitals.js';
+import { Sacks } from './play/sacks.js';
 import * as THREE from 'three';
 import { Inventory } from './items/inventory.js';
 import { itemOf } from './items/items.js';
@@ -48,6 +50,9 @@ class Game {
     this.screens = new Screens(document.getElementById('screens'), this.input);
     this.hud = new Hud(document.getElementById('hud'), this.renderer.textures.tiles);
     this.fishing = new Fishing(this.renderer.scene);
+    this.sacks = new Sacks(this.renderer.scene);
+    this.vitals = new Vitals();
+    this.eating = 0;                            // seconds the use button has been held on food
     this.fishGame = new FishGameView(document.getElementById('hud'), this.renderer.textures.tiles);
     this.state = 'title';
     this.world = null;
@@ -215,6 +220,9 @@ class Game {
     this.inventory = Inventory.from(record.inventory);       // a new world starts with nothing, as in the first version
     this.inventory.onChange = () => this.hud.setHotbar(this.inventory, this.selected);
     this.selected = record.selected ?? 0;
+    this.vitals = new Vitals(record.vitals);
+    this.vitals.onHurt = () => this.hud.flashHurt();
+    this.sacks.load(record.sacks);
     this.sinceSave = 0;
     this.screens.closeAll();
     this.loading = this.screens.loadingScreen('Building the world…');
@@ -234,6 +242,8 @@ class Game {
     Object.assign(this.record, {
       lastPlayed: Date.now(), time: this.time, selected: this.selected, blockKeys: currentBlockKeys(),
       inventory: this.inventory.toJSON(),
+      vitals: this.vitals.toJSON(),
+      sacks: this.sacks.toJSON(),
       player: p ? { x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, flying: p.flying } : null,
     });
     const chunks = [...w.unsaved].map(key => [key, packChunk(w.changes.get(key))]);
@@ -278,6 +288,7 @@ class Game {
   /** The hand at the bottom right: what is held, swinging while breaking or when placing, lit like where the player stands. */
   updateHand(dt) {
     const hand = this.renderer.hand, key = this.inventory.hotbar[this.selected], p = this.player;
+    hand.visible = this.state !== 'dead';
     hand.setItem(key && this.inventory.has(key) ? key : null);
     if (this.state === 'playing') {
       const s = this.input.state;
@@ -315,6 +326,7 @@ class Game {
     this.physicsTime = Math.min(0.25, (this.physicsTime ?? 0) + dt);
     while (this.physicsTime >= PHYSICS_STEP) { this.player.step(PHYSICS_STEP, move, this.world); this.physicsTime -= PHYSICS_STEP; }
     if (s.fly) this.hud.toast(this.player.flying ? 'Flying' : 'Walking', 1200);
+    if (this.updateSurvival(dt)) return;
 
     // hotbar
     if (s.hotbar || s.hotbarSlot >= 0) {
@@ -327,8 +339,67 @@ class Game {
     const p = this.player, d = p.lookDirection();
     this.target = raycast(this.world, p.x, p.eyeY, p.z, d.x, d.y, d.z, REACH);
     if (this.updateFishing(dt, s)) return;
+    if (this.updateEating(dt, s)) return;
     this.updateBreaking(dt, s);
     this.updatePlacing(dt, s);
+  }
+
+  /** Health, hunger and breath, and the death sacks. Returns true if the player has just died. */
+  updateSurvival(dt) {
+    const p = this.player, x = Math.floor(p.x), y = Math.floor(p.eyeY), z = Math.floor(p.z);
+    const headUnder = this.world.getBlock(x, y, z) === BLOCK.water && (this.world.getBlock(x, y + 1, z) === BLOCK.water || p.eyeY - y < 0.875);
+    this.vitals.tick(dt, { y: p.y, onGround: p.onGround, inWater: p.inWater, headUnder, flying: p.flying, sprinting: p.sprinting,
+      moved: p.walked - (this.lastWalked ?? p.walked), jumps: p.jumps - (this.lastJumps ?? p.jumps) });
+    this.lastWalked = p.walked; this.lastJumps = p.jumps;
+    this.hud.setVitals(this.vitals, AIR_SECONDS);
+    const daylight = this.renderer.materials.uniforms.daylight.value;
+    if (this.sacks.update(dt, p, this.inventory, 0.3 + 0.7 * daylight)) this.hud.toast('You got your belongings back', 3000);
+    if (this.vitals.dead) { this.die(); return true; }
+    return false;
+  }
+
+  /** Hold use with food in hand (and room for it) for 1.6 seconds to eat it, as in Minecraft. Returns true while eating. */
+  updateEating(dt, s) {
+    const key = this.inventory.hotbar[this.selected], it = itemOf(key);
+    if (!s.use || !it?.food || !this.inventory.has(key) || this.vitals.food >= MAX_FOOD) { this.eating = 0; return false; }
+    const before = this.eating;
+    this.eating += dt;
+    if (Math.floor(this.eating * 5) !== Math.floor(before * 5)) this.renderer.hand.startSwing();        // chewing
+    if (this.eating >= 1.6) {
+      this.eating = 0;
+      this.inventory.take(key);
+      this.vitals.eat(it.food);
+    }
+    return true;
+  }
+
+  /** Death: everything carried goes into a sack where the player fell, and the death screen offers Respawn. */
+  die() {
+    const p = this.player, left = this.sacks.drop(p.x, p.y, p.z, this.inventory);
+    this.fishing.stop(); this.fishGame.show(null);
+    this.state = 'dead';
+    this.hud.show(false);
+    this.input.setMode('menu');
+    this.breaking = null; this.hud.setBreaking(null);
+    document.body.classList.remove('playing');
+    this.screens.push(this.screens.makeScreen({
+      title: 'You died', noBack: true,
+      subtitle: left ? 'Everything you carried lies where you fell, under a beam of light.' : '',
+      items: [{ type: 'button', label: 'Respawn', onPress: () => this.respawn() }],
+    }));
+    this.saveNow();
+  }
+
+  /** Back to life at the world's spawn point, with full health and food (the land there loads first). */
+  respawn() {
+    this.vitals.reset();
+    this.vitals.onHurt = () => this.hud.flashHurt();
+    const spawn = this.world.findSpawn(), p = this.player;
+    Object.assign(p, { x: spawn.x, y: spawn.y, z: spawn.z, vx: 0, vy: 0, vz: 0, flying: false });
+    this.screens.closeAll();
+    this.loading = this.screens.loadingScreen('Waking up…');
+    this.screens.push(this.loading);
+    this.state = 'loading';
   }
 
   /**
@@ -395,6 +466,7 @@ class Game {
   breakBlock(x, y, z, harvest = true) {
     const b = BLOCKS[this.world.getBlock(x, y, z)];
     this.world.setBlock(x, y, z, BLOCK.air);
+    this.vitals.exhaust(0.005);
     if (harvest && b.drops && Math.random() < b.dropChance) this.inventory.add(b.drops);
   }
 

@@ -40,7 +40,8 @@ for (const [material, t] of Object.entries(TOOL_TIERS)) for (const type of ['pic
 item('fishing_rod', { name: 'Fishing Rod', kind: 'tool', icon: 'item_fishing_rod', tool: { type: 'fishing_rod', durability: 64 } });
 
 // ---- food ----
-for (const f of FISH) item(`raw_${f.key}`, { name: `Raw ${f.name}`, kind: 'food', icon: `item_fish_${f.key}`, fish: f });
+//   food: how much eating one fills (of 20); raw fish 2, as in the first version (cooked dishes, which fill more, come with cooking)
+for (const f of FISH) item(`raw_${f.key}`, { name: `Raw ${f.name}`, kind: 'food', icon: `item_fish_${f.key}`, fish: f, food: 2 });
 
 /** The item at this key, or null. */
 export const itemOf = key => (key && ITEMS[key]) || null;

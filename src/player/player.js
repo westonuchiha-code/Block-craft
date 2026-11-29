@@ -21,6 +21,7 @@ export class Player {
     this.sprinting = false;
     this.sneaking = false;
     this.walked = 0;                             // distance walked, for the view bob and footsteps
+    this.jumps = 0;                              // jumps taken (hunger counts them)
   }
 
   get eyeY() { return this.y + (this.sneaking && !this.flying ? EYE_HEIGHT - 0.3 : EYE_HEIGHT); }
@@ -72,7 +73,7 @@ export class Player {
       if (input.jump) this.vy = Math.min(this.vy + 22 * dt, 3.2);       // swim up
       this.vy = Math.max(this.vy, -3);
     } else {
-      if (input.jump && this.onGround) this.vy = JUMP_SPEED;
+      if (input.jump && this.onGround) { this.vy = JUMP_SPEED; this.jumps++; }
       this.vy = Math.max(-TERMINAL, this.vy - GRAVITY * dt);
     }
 

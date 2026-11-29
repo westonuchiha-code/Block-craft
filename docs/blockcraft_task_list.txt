@@ -1012,3 +1012,19 @@ DONE  FIRST-PERSON HAND (rebuild). What you hold shows at the bottom right, as M
       Minecraft's own -90 puts the head pointing in, as in Minecraft.
       Code: src/render/hand.js. Picture: proof/rebuild_hand.png (bare arm, planks, stone pickaxe, torch, fishing rod, a swing).
       All 10 rebuild tests pass.
+DONE  HEALTH, HUNGER, DEATH (rebuild), Minecraft's rules as the first version had them:
+      - 20 health (ten hearts, left) and 20 food (ten drumsticks, right, filling from the right) above the hotbar; air bubbles above
+        the food while your head is under water; the hearts shiver when low; a red flash at the edges when hurt.
+      - hunger: sprinting 0.1 per block, jumping 0.05 (0.2 sprinting), mining 0.005 a block, healing 6; every 4 takes 1 saturation
+        (hidden, starts at 5) and then 1 food. Food 18+: heal 1 every 4 s. Food 0: lose 1 every 4 s, but only down to 1.
+      - falls: more than 3 blocks hurts 1 a block beyond (10 blocks: 7); landing in water is safe; nothing for 2 s after arriving.
+        Bug fixed on the way: the fall was measured from the first moment in the air, not from where you stepped off.
+      - breath: 10 s under water, then 2 a second.
+      - eating: hold LT with food in hand for 1.6 s (it bobs as you chew); only when not full. Raw fish fill 2.
+      - DEATH SACK (your rule): everything carried goes into a sack where you fell, floating and turning under a tall beam of light;
+        the hotbar keeps its layout. "You died" screen with Respawn (A): back at the world spawn with full health and food. Walk
+        into the sack to get it all back, tool wear included. Sacks are saved with the world.
+      - flying (the testing aid) is immune to hunger, falls and drowning.
+      Code: src/play/vitals.js, src/play/sacks.js; HUD rows in src/ui/hud.js. Test: tests2/survival.py. All 11 rebuild tests pass.
+      Picture: proof/rebuild_survival.png (hurt and hungry HUD; air bubbles under water; the death screen; the sack and its beam).
+      Next: cooking (fish dishes), then creatures.

@@ -133,6 +133,19 @@ export function buildItemTiles(add) {
 
   // fish: a side view facing left, the body an oval, a forked tail, a fin on top and below, an eye; pattern by kind
   for (const f of FISH) add(`item_fish_${f.key}`, fishTile(f));
+  // grilled: the same fish browned, with dark grill marks across it
+  for (const f of FISH) {
+    const brown = c => [Math.round(c[0] * 0.75 + 40), Math.round(c[1] * 0.55 + 20), Math.round(c[2] * 0.35 + 10)];
+    const t = fishTile({ ...f, colours: { ...f.colours, body: brown(f.colours.body), belly: brown(f.colours.belly), fin: brown(f.colours.fin) } });
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if (t.rgba[(y * 16 + x) * 4 + 3] && (x + y) % 5 === 0 && x > 2 && x < 12) t.set(x, y, [70, 40, 20]);
+    add(`item_grilled_${f.key}`, t);
+  }
+  // a fish skewer: two browned fish chunks on a stick
+  { const t = blank();
+    for (let k = 0; k <= 12; k++) t.set(2 + k, 14 - k, [150, 112, 66]);
+    for (const [cx, cy] of [[6, 10], [10, 6]]) for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++)
+      if (Math.abs(x) + Math.abs(y) <= 3) t.set(cx + x, cy + y, (x + y) % 2 ? [176, 110, 60] : [206, 140, 80]);
+    add('item_fish_skewer', t); }
 
   // a stick, drawn diagonally (from the first version)
   { const t = blank();

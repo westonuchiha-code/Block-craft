@@ -22,6 +22,8 @@ import * as THREE from 'three';
 import { Inventory } from './items/inventory.js';
 import { itemOf } from './items/items.js';
 import { heldTool, canHarvest, suits, breakSeconds, hitsNeeded } from './items/tools.js';
+import { RECIPES, STATION_REACH } from './items/recipes.js';
+const STATIONS = new Set(RECIPES.filter(r => r.station).map(r => BLOCK[r.station]));     // blocks some recipe needs nearby
 import { loadSettings, saveSettings, settingChanged } from './settings.js';
 import { listWorlds, loadChunks, saveWorld, deleteWorld } from './save/storage.js';
 import { newWorldRecord, currentBlockKeys, packChunk, unpackChunks } from './save/saves.js';
@@ -163,7 +165,7 @@ class Game {
     this.breaking = null; this.hud.setBreaking(null);
     document.body.classList.remove('playing');
     this.screens.push(new InventoryScreen(this.screens, this.inventory, {
-      tiles: this.renderer.textures.tiles, selected: this.selected, onClose: () => this.resume(),
+      tiles: this.renderer.textures.tiles, selected: this.selected, onClose: () => this.resume(), stations: this.stationsNear(),
     }));
   }
 
@@ -457,6 +459,17 @@ class Game {
     if (suits(block, tool) && this.inventory.wearOut(tool.key)) this.hud.toast(`Your ${tool.name} broke`, 2500);
     this.breaking = null;
     this.hud.setBreaking(null);
+  }
+
+  /** The workstation blocks (cooking table...) within reach of the player, as a set of block keys. */
+  stationsNear() {
+    const found = new Set(), p = this.player, R = STATION_REACH;
+    const x0 = Math.floor(p.x), y0 = Math.floor(p.y), z0 = Math.floor(p.z);
+    for (let dx = -R; dx <= R; dx++) for (let dy = -2; dy <= 3; dy++) for (let dz = -R; dz <= R; dz++) {
+      const id = this.world.getBlock(x0 + dx, y0 + dy, z0 + dz);
+      if (STATIONS.has(id)) found.add(BLOCKS[id].key);
+    }
+    return found;
   }
 
   /** The block definition for a key (for tests and the console). */

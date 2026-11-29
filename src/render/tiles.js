@@ -314,6 +314,23 @@ export function buildTiles() {
     t.set(7, 6, [255, 250, 210]); t.set(8, 6, [255, 226, 120]); t.set(7, 7, [255, 200, 80]); t.set(8, 7, [236, 150, 50]);
     add('torch', t); }
 
+  // COOKING TABLE: a stone stove. Top: a dark iron plate with two burner rings over a stone rim; side: stone with an oven door
+  // (a warm glow behind a dark grate) and a handle; bottom: plain cobblestone.
+  { const rim = tiles.get('cobblestone'), top = rim.copy();
+    for (let y = 2; y < 14; y++) for (let x = 2; x < 14; x++) top.set(x, y, (x + y) % 5 ? [52, 52, 58] : [62, 62, 70]);
+    for (const [cx, cy] of [[5.5, 5.5], [10, 10]]) for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const d = Math.hypot(x - cx, y - cy);
+      if (d > 1.6 && d < 2.8) top.set(x, y, [24, 24, 28]); else if (d <= 1.6) top.set(x, y, [120, 60, 40]);
+    }
+    add('cooking_table_top', top);
+    const side = rim.copy();
+    for (let y = 6; y < 15; y++) for (let x = 3; x < 13; x++) {
+      const edge = y === 6 || y === 14 || x === 3 || x === 12;
+      side.set(x, y, edge ? [40, 40, 44] : (y % 2 ? [30, 30, 34] : [210, 110, 40]));
+    }
+    for (let x = 5; x < 11; x++) side.set(x, 4, [150, 150, 160]);             // the handle
+    add('cooking_table_side', side); }
+
   // GLASS: pale blue with a bright frame and two diagonal glints; mostly see-through
   { const t = new Tile();
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) t.set(x, y, [200, 228, 240], 0);

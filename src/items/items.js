@@ -42,6 +42,9 @@ item('fishing_rod', { name: 'Fishing Rod', kind: 'tool', icon: 'item_fishing_rod
 // ---- food ----
 //   food: how much eating one fills (of 20); raw fish 2, as in the first version (cooked dishes, which fill more, come with cooking)
 for (const f of FISH) item(`raw_${f.key}`, { name: `Raw ${f.name}`, kind: 'food', icon: `item_fish_${f.key}`, fish: f, food: 2 });
+// cooked at the cooking table: a dish fills what its ingredients would, cooked (a grilled fish 5, as in the first version)
+for (const f of FISH) item(`grilled_${f.key}`, { name: `Grilled ${f.name}`, kind: 'food', icon: `item_grilled_${f.key}`, food: 5 });
+item('fish_skewer', { name: 'Fish Skewer', kind: 'food', icon: 'item_fish_skewer', food: 12 });
 
 /** The item at this key, or null. */
 export const itemOf = key => (key && ITEMS[key]) || null;

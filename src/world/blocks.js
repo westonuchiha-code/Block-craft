@@ -97,6 +97,7 @@ define('tall_grass', { name: 'Tall Grass', render: 'cross', textures: { all: 'ta
 // ---- made things ----
 define('glass',     { name: 'Glass', render: 'glass', textures: { all: 'glass' }, hardness: 0.5 });
 define('glowstone', { name: 'Glowstone', textures: { all: 'glowstone' }, hardness: 0.5, light: 15 });
+define('cooking_table', { name: 'Cooking Table', textures: { top: 'cooking_table_top', side: 'cooking_table_side', bottom: 'cobblestone' }, hardness: 3 });
 define('torch',     { name: 'Torch', render: 'torch', textures: { all: 'torch' }, solid: false, hardness: 0, light: 14 });
 
 // ---- how blocks break (the first version's numbers) ----
@@ -110,7 +111,7 @@ const BREAKING = {
   sandstone: [6, 'pickaxe', null], red_sandstone: [6, 'pickaxe', null], ice: [3, 'pickaxe', null],
   dirt: [4.5, 'shovel', null], grass: [4.5, 'shovel', null], sand: [4, 'shovel', null], red_sand: [4, 'shovel', null],
   gravel: [5, 'shovel', null], snow: [2, 'shovel', null],
-  cactus: [2, null, null], glass: [2, null, null], glowstone: [2, null, null], tall_grass: [0, null, null], torch: [0, null, null],
+  cooking_table: [8, 'pickaxe', null], cactus: [2, null, null], glass: [2, null, null], glowstone: [2, null, null], tall_grass: [0, null, null], torch: [0, null, null],
 };
 for (const w of WOODS) Object.assign(BREAKING, { [`${w}_log`]: [8, 'axe', null], [`${w}_planks`]: [6, 'axe', null], [`${w}_leaves`]: [2, 'sword', null] });
 for (const b of BLOCKS) {

@@ -19,7 +19,8 @@ export class InventoryScreen {
    * @param {import('../items/inventory.js').Inventory} inventory
    * @param {{ tiles: Map, selected: number, onClose: () => void }} options
    */
-  constructor(screens, inventory, { tiles, selected, onClose }) {
+  constructor(screens, inventory, { tiles, selected, onClose, stations = new Set() }) {
+    this.stations = stations;                     // workstation blocks within reach (cooking needs a cooking table)
     this.screens = screens;
     this.inventory = inventory;
     this.tiles = tiles;
@@ -44,7 +45,7 @@ export class InventoryScreen {
 
   /** The recipes in list order: those that can be made now first, then the rest, each in the order they are defined. */
   get recipes() {
-    const ok = RECIPES.filter(r => timesMakeable(this.inventory, r) > 0);
+    const ok = RECIPES.filter(r => timesMakeable(this.inventory, r, this.stations) > 0);
     return [...ok, ...RECIPES.filter(r => !ok.includes(r))];
   }
 
@@ -60,7 +61,7 @@ export class InventoryScreen {
       else if (action === 'down' && this.focus < list.length - 1) this.focus++;
       else if (action === 'confirm' && list[this.focus]) {
         const r = list[this.focus];
-        make(this.inventory, r);
+        make(this.inventory, r, this.stations);
         this.focus = this.recipes.indexOf(r);                // stay on it (it may move in the list when it runs out)
       }
     } else if (this.assigning) {
@@ -129,7 +130,7 @@ export class InventoryScreen {
     grid.className = 'inv-grid craft-list';
     grid.innerHTML = '';
     list.forEach((r, i) => {
-      const row = document.createElement('div'), times = timesMakeable(this.inventory, r);
+      const row = document.createElement('div'), times = timesMakeable(this.inventory, r, this.stations);
       row.className = `craft-row${i === this.focus ? ' focus' : ''}${times ? '' : ' cannot'}`;
       const icon = itemIcon(r.out[0], this.tiles);
       if (icon) row.appendChild(icon);
@@ -152,6 +153,12 @@ export class InventoryScreen {
       const line = document.createElement('div'), got = have(this.inventory, k);
       line.className = got >= n ? 'ok' : 'short';
       line.textContent = `${n} ${ingredientName(k)}  (${got})`;
+      needs.appendChild(line);
+    }
+    if (r.station) {
+      const line = document.createElement('div'), near = this.stations.has(r.station);
+      line.className = near ? 'ok' : 'short';
+      line.textContent = near ? `At the ${itemOf(r.station).name.toLowerCase()}` : `Needs a ${itemOf(r.station).name.toLowerCase()} nearby`;
       needs.appendChild(line);
     }
     detail.querySelector('.sub').textContent = `${this.inventory.count(r.out[0])} carried`;

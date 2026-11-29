@@ -1028,3 +1028,11 @@ DONE  HEALTH, HUNGER, DEATH (rebuild), Minecraft's rules as the first version ha
       Code: src/play/vitals.js, src/play/sacks.js; HUD rows in src/ui/hud.js. Test: tests2/survival.py. All 11 rebuild tests pass.
       Picture: proof/rebuild_survival.png (hurt and hungry HUD; air bubbles under water; the death screen; the sack and its beam).
       Next: cooking (fish dishes), then creatures.
+DONE  COOKING, FIRST PART (rebuild): the COOKING TABLE (a stone stove: iron plate with two burners on top, an oven door with a warm
+      glow on the sides; 8 cobblestone + 1 planks, the first version's recipe). Recipes can now need a station: cooking recipes show
+      in the Crafting tab with "Needs a cooking table nearby" (red) until you stand within 4 blocks of one, then "At the cooking
+      table" (green). Dishes, by the first version's rule (a dish fills what its ingredients would, cooked):
+        Grilled <fish> for each of the 12 fish (1 raw fish -> fills 5, raw fills 2)
+        Fish Skewer (2 raw fish of any kind + 1 stick -> fills 12)
+      Fish stew and fish pie wait for farming (potatoes, onions, flour) and buckets (water): written into the plan.
+      Test: tests2/cooking.py. All 12 rebuild tests pass. Picture: proof/rebuild_cooking.png.

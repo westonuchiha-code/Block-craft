@@ -997,7 +997,7 @@ DONE  FISHING (his request). With the fishing rod (3 sticks + 2 string) in hand,
       Each has its own pixel picture (body, belly, fins, spots or stripes). Raw fish are food items (Food tab); eating, and
       cooking them into dishes, come with hunger and the cooking table.
       Balance, measured (tools/fishbalance.mjs, a steady automatic player at 60 fps): difficulty 1-2 caught 40/40, 3 38/40,
-      4 32/40, 5 18/40; doing nothing loses every time. (First tuning made difficulty 5 only 6/40; softened.)
+      4 32-33/40, 5 12-18/40 (it varies run to run: the hardest fish are meant to be hard); doing nothing loses every time. (First tuning made difficulty 5 only 6/40; softened.)
       The catch runs in 1/60 s steps inside each frame, so it plays the same if the frame rate drops.
       Code: src/play/fishing.js, src/items/fish.js, src/ui/fishgame.js. Test: tests2/fishing.py. All 10 rebuild tests pass.
       Picture: proof/rebuild_fishing.png (a bite; the catch mini-game). Not yet: fish you can see swimming (with creatures), a held

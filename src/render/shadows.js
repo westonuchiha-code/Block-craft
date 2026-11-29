@@ -49,6 +49,7 @@ export class Shadows {
     this.camera.layers.set(SHADOW_LAYER);
     this.target = null;
     this.quality = null;
+    this.redrawSeconds = REDRAW_SECONDS;
     this.drawnAt = null;                         // when and where the map was last drawn: [seconds, centre key]
     this.stale = true;
     /** Uniforms for the block shaders. */
@@ -112,7 +113,7 @@ export class Shadows {
     // the centre: the eye, in steps of RECENTRE blocks; redraw only if it moved, a block changed, or a second has passed
     const snapped = [Math.round(eye.x / RECENTRE), Math.round(eye.y / RECENTRE), Math.round(eye.z / RECENTRE)];
     const key = snapped.join(',');
-    if (!this.stale && this.drawnAt && this.drawnAt[1] === key && seconds - this.drawnAt[0] < REDRAW_SECONDS) return;
+    if (!this.stale && this.drawnAt && this.drawnAt[1] === key && seconds - this.drawnAt[0] < this.redrawSeconds) return;
     this.drawnAt = [seconds, key];
     this.stale = false;
 

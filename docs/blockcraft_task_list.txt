@@ -913,3 +913,17 @@ DONE  DISTANT LAND (rebuild, phase 2). The world no longer ends in fog at the vi
       Cost (measured, software GPU, same scene on/off three times): +77k triangles drawn (~10%), frames 17-133 ms slower out of
       ~550; 40 tiles, 122k triangles in all at view distance 12; 2 ms to build a tile's mesh. On a real card this should be small.
       Pictures: proof/rebuild_distant_land.png (left: off, right: on; from a mountain top, and from high over the spawn point).
+DONE  SUN SHADOWS and GRAPHICS PRESETS (rebuild, phase 2).
+      Shadows: trees, cliffs and buildings cast shadows from the sun, which move with it through the day; leaves cast them through
+      their holes; edges are softened; the moon casts faint ones at night; none while the sun is near the horizon. Faces turned
+      away from the sun are in their own shade. Water receives shadows too. Shadow map round the player: High 2048 texels over
+      160 blocks, Ultra 4096 over 256. src/render/shadows.js; sampling in materials.js (sunShadow).
+      Cost (software GPU, same scene): reading shadows +4-9% (High), +11-16% (Ultra). Redrawing the shadow map costs about one more
+      pass over the nearby world, so it is redrawn only when needed (the player moved 4 blocks, a block changed nearby, or a
+      second passed for the sun), not every frame.
+      Presets: Settings > Graphics: High (default: view 12, shadows High, distant land, clouds) or Ultra (view 20, shadows Ultra);
+      changing one of those settings by hand makes it Custom. Settings are now grouped: graphics first, then menus and controls.
+      Bugs found on the way: switching shadows off made the nearby land vanish (no valid stand-in shadow map; fixed); the 4K UI
+      test missed a button press when frames were slow (now waits for the game to answer).
+      Pictures: proof/rebuild_shadows.png (left on, right off: a test structure with a leaf canopy, and a forest in the morning),
+      proof/rebuild_settings_4k.png. tests2/shadowviews.py. ui4k.py now also checks the presets. All 5 rebuild tests pass.

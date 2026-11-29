@@ -45,3 +45,11 @@ What does cost: the land itself
 
 Still to be measured on the real PC
   Settings > Show frame rate on the 5070 at 4K: lake, forest, mountains, at view distance 12, 16, 24 and 32.
+
+ADDED 2026-11-29: DISTANT LAND AND SHADOWS (same method: one scene, settings switched back and forth)
+  Distant land: +77k triangles drawn (about 10% more); frames 17-133 ms slower out of ~550.
+  Shadows, reading them per pixel: High +4-9%, Ultra +11-16%.
+  Shadows, redrawing the shadow map: about one more pass over the nearby world (in this software renderer it doubled a frame,
+  Ultra tripled it). So the map is redrawn only when needed: after moving 4 blocks, when a block changes nearby, or once a second
+  for the sun. Standing or walking, that is about once a second; flying fast, a few times a second.
+  Watch on the real PC: a small hitch once a second would be the shadow redraw. If so, it can be spread over several frames.

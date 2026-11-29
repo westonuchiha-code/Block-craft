@@ -42,11 +42,15 @@ with sync_playwright() as p:
         page.wait_for_timeout(500)
         if page.evaluate("()=>game.state") == 'playing': break
     page.wait_for_timeout(1500)
-    page.evaluate("()=>press(9, 2500)"); page.wait_for_timeout(3500)    # Start (held long: frames are slow in this software renderer at 4K)
-    paused = page.evaluate("()=>game.state")
+    def wait_state(want):                                              # frames are slow in this software renderer at 4K: wait for it
+        for _ in range(30):
+            if page.evaluate("()=>game.state") == want: break
+            page.wait_for_timeout(500)
+        return page.evaluate("()=>game.state")
+    page.evaluate("()=>press(9, 2500)"); paused = wait_state('paused')  # Start (held long)
     shots.append(Image.open(io.BytesIO(page.screenshot())))
-    page.evaluate("()=>press(0, 2500)"); page.wait_for_timeout(3500)    # A on Resume
-    resumed = page.evaluate("()=>game.state")
+    page.wait_for_timeout(3000)                                        # let go of Start first
+    page.evaluate("()=>press(0, 2500)"); resumed = wait_state('playing')  # A on Resume
     print('start ->', paused, '| A ->', resumed, '| errors', errors[:3])
     ok = ok and paused == 'paused' and resumed == 'playing' and not errors
     W, H = shots[0].size

@@ -9,6 +9,7 @@ import { createBlockMaterials } from './materials.js';
 import { createSky } from './sky.js';
 import { createClouds, CLOUD_HEIGHT, CLOUD_RANGE } from './clouds.js';
 import { FarLand } from './farland.js';
+import { Shadows, SHADOW_LAYER } from './shadows.js';
 import { meshSection, LIQUID_DROP } from './mesher.js';
 import { BLOCK } from '../world/blocks.js';
 
@@ -25,7 +26,8 @@ export class Renderer {
     this.camera = new THREE.PerspectiveCamera(settings.fov, 16 / 9, 0.05, 1000);
     this.camera.rotation.order = 'YXZ';                        // yaw, then pitch: a first-person camera
     this.textures = createBlockTextures(this.gl.capabilities.getMaxAnisotropy());
-    this.materials = createBlockMaterials(this.textures);
+    this.shadows = new Shadows(this.gl, this.textures.colour);
+    this.materials = createBlockMaterials(this.textures, this.shadows.uniforms);
     this.sky = createSky(this.scene);
     this.clouds = createClouds(this.scene);
     this.farLand = new FarLand(this.scene, this.textures.tiles);
@@ -42,6 +44,7 @@ export class Renderer {
 
   applySettings(settings) {
     this.settings = settings;
+    this.shadows.setQuality(settings.shadows);
     this.camera.fov = settings.fov;
     this.resize();
   }
@@ -141,6 +144,9 @@ export class Renderer {
 
   rebuild(key) {
     const [cx, cz, sy] = key.split(',').map(Number);
+    // a section redrawn within reach of the shadow map changes the shadows too
+    const q = this.shadows.quality, eye = this.camera.position;
+    if (q && Math.hypot(cx * CHUNK_SIZE + 8 - eye.x, cz * CHUNK_SIZE + 8 - eye.z) < q.range + 32) this.shadows.invalidate();
     const old = this.sections.get(key);
     if (old) { this.disposeSection(old); this.sections.delete(key); }
     if (!this.world.getChunk(cx, cz)) return;
@@ -153,6 +159,7 @@ export class Renderer {
       mesh.matrixAutoUpdate = false;
       mesh.updateMatrix();
       if (kind === 'liquid') mesh.renderOrder = 1;
+      else mesh.layers.enable(SHADOW_LAYER);                   // solid blocks cast shadows
       this.scene.add(mesh);
       entry[kind] = mesh;
     }
@@ -228,6 +235,8 @@ export class Renderer {
     // far enough for the land (near and distant), and for clouds out to the edge of their layer
     this.camera.far = Math.max(reach * 1.2 + 32, far * 1.05, this.settings.clouds ? Math.hypot(cloudRange, CLOUD_HEIGHT) : 0);
     this.camera.updateProjectionMatrix();
+
+    this.shadows.update(this.scene, this.camera.position, sky.sunDir, performance.now() / 1000);
 
     this.highlight.visible = !!target;
     if (target) this.highlight.position.set(target.x + 0.5, target.y + 0.5, target.z + 0.5);

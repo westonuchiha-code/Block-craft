@@ -72,7 +72,9 @@ export class Screens {
 
   /** The settings screen: every setting as a row, changed with left / right, applied at once. */
   settingsScreen(settings, onChange, solid = false) {
-    const items = Object.entries(SETTINGS).map(([key, def]) => typeof def.default === 'boolean'
+    const items = Object.entries(SETTINGS).map(([key, def]) => def.options
+      ? { type: 'choice', label: def.label, options: def.options, get: () => settings[key], set: v => { settings[key] = v; onChange(key); } }
+      : typeof def.default === 'boolean'
       ? { type: 'toggle', label: def.label, get: () => settings[key], set: v => { settings[key] = v; onChange(key); } }
       : { type: 'range', label: def.label, min: def.min, max: def.max, step: def.step, format: def.format,
           get: () => settings[key], set: v => { settings[key] = v; onChange(key); } });

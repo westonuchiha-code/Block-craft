@@ -42,15 +42,51 @@ in vec3 vWorldPos;
 in float vFogDepth;
 out vec4 outColour;
 
+// ---- sun shadows (see shadows.js) ----
+uniform sampler2DShadow shadowMap;
+uniform mat4 shadowMatrix;
+uniform float shadowStrength;    // 0 when there are no shadows
+uniform float shadowBias;
+uniform float shadowTexel;
+uniform vec3 shadowCentre;
+uniform float shadowRange;
+uniform vec3 lightDir;           // towards the sun (or the moon at night)
+
+// How much direct sun reaches this pixel: 1 in full sun, 0 in shadow. Faces turned away from the sun are in their own shadow.
+// Shadows fade out towards the edge of the map.
+float sunShadow(vec3 normal) {
+  if (shadowStrength <= 0.0) return 1.0;
+  float facing = clamp(dot(normal, lightDir) * 4.0, 0.0, 1.0);
+  if (facing <= 0.0) return 0.0;
+  vec4 p = shadowMatrix * vec4(vWorldPos + normal * 0.04, 1.0);
+  if (p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0 || p.z > 1.0) return 1.0;
+  float lit = 0.0, z = p.z - shadowBias;
+  for (int k = 0; k < 4; k++) {                  // four samples, each filtered over 2 x 2 texels by the card: soft edges
+    vec2 o = vec2(k & 1, k >> 1) * 2.0 - 1.0;
+    lit += texture(shadowMap, vec3(p.xy + o * shadowTexel * 0.9, z));
+  }
+  lit = lit * 0.25 * facing;
+  float edge = smoothstep(0.75, 0.95, length(vWorldPos.xz - shadowCentre.xz) / shadowRange);
+  return mix(lit, 1.0, edge);
+}
+
+// The flat normal of the face being drawn, from how the position changes across the screen (turned towards the eye).
+vec3 faceNormal() {
+  vec3 n = normalize(cross(dFdx(vWorldPos), dFdy(vWorldPos)));
+  return dot(n, cameraPosition - vWorldPos) < 0.0 ? -n : n;
+}
+
 // Light: sky light scaled by the time of day, and warm block light from torches, lava and glowstone; whichever is brighter
 // wins. Levels are turned into brightness on a curve (level 8 of 15 gives about a third), so light fades off into the dark the
 // way it does in Minecraft. A small floor keeps the darkest caves just readable. The corner shading goes on top.
+// Shadow (from sunShadow) dims the sky part where the sun is blocked, down to the light of the open sky alone.
 // Returns the light to multiply a colour by; skyBright is the sky part alone (for reflections).
-vec3 blockLight(out float skyBright) {
+vec3 blockLight(float shadow, out float skyBright) {
   vec2 level = clamp(vLight.yz, 0.0, 1.0);
   vec2 bright = level / (3.0 - 2.0 * level);
   skyBright = bright.x;
   vec3 skyLight = vec3(bright.x * mix(0.2, 1.0, daylight)) * mix(vec3(1.0), sunTint, level.x);   // night keeps a fifth: moonlit
+  skyLight *= mix(1.0, 0.6, (1.0 - shadow) * shadowStrength);
   vec3 glowLight = bright.y * vec3(1.0, 0.84, 0.62);
   return max(max(skyLight, glowLight), vec3(0.055, 0.06, 0.075)) * vLight.x;              // the floor is a faint cool grey
 }
@@ -63,7 +99,7 @@ void main() {
   float tintAmount = texture(tintMap, vUv).r;
   vec3 colour = tex.rgb * mix(vec3(1.0), vTint / ${TINT_BASE.toFixed(3)}, tintAmount);
   float skyBright;
-  vec3 lit = colour * blockLight(skyBright);
+  vec3 lit = colour * blockLight(sunShadow(faceNormal()), skyBright);
   float fog = smoothstep(fogNear, fogFar, vFogDepth);
   outColour = vec4(mix(lit, fogColour, fog), opacity);
 }
@@ -89,7 +125,7 @@ void main() {
   vec2 flow = water ? vec2(0.025, 0.015) * time : vec2(0.008, 0.005) * time;
   vec4 tex = textureGrad(colourMap, vec3(fract(vUv.xy + flow), vUv.z), dFdx(vUv.xy), dFdy(vUv.xy));
   float skyBright;
-  vec3 lit = tex.rgb * blockLight(skyBright);
+  vec3 lit = tex.rgb * blockLight(water ? sunShadow(faceNormal()) : 1.0, skyBright);
   float fog = smoothstep(fogNear, fogFar, vFogDepth);
   if (!water) { outColour = vec4(mix(lit, fogColour, fog), 0.97); return; }      // lava: nearly opaque, lit by its own glow
 
@@ -127,8 +163,10 @@ void main() {
 #endif
 `;
 
-export function createBlockMaterials(textures) {
+/** @param shadowUniforms  the shadow map and its settings (shadows.js), shared by both materials */
+export function createBlockMaterials(textures, shadowUniforms) {
   const uniforms = {
+    ...shadowUniforms,
     colourMap: { value: textures.colour },
     tintMap: { value: textures.tintMask },
     daylight: { value: 1 },

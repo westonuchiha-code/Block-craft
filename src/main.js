@@ -11,7 +11,7 @@ import { raycast } from './player/raycast.js';
 import { Input } from './input/input.js';
 import { Screens } from './ui/screens.js';
 import { Hud } from './ui/hud.js';
-import { loadSettings, saveSettings } from './settings.js';
+import { loadSettings, saveSettings, settingChanged } from './settings.js';
 
 const REACH = 5;                                // how far away a block can be touched
 const PLACE_REPEAT = 0.22;                      // seconds between blocks placed while the button is held
@@ -67,6 +67,7 @@ class Game {
 
   openSettings() {
     this.screens.push(this.screens.settingsScreen(this.settings, key => {
+      settingChanged(this.settings, key);
       saveSettings(this.settings);
       if (key === 'uiScale') this.applyUiScale();
       this.renderer.applySettings(this.settings);

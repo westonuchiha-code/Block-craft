@@ -18,6 +18,11 @@ with sync_playwright() as p:
     f1 = focus()
     page.evaluate("()=>press(0)"); page.wait_for_timeout(400)           # A: open Settings
     heading = page.evaluate("()=>document.querySelector('.screen.open .heading')?.textContent")
+    page.evaluate("()=>press(15)"); page.wait_for_timeout(450)          # right on Graphics: High -> Ultra
+    ultra = page.evaluate("()=>[game.settings.preset, game.settings.renderDistance, game.settings.shadows]")
+    page.evaluate("()=>press(14)"); page.wait_for_timeout(450)          # left: back to High
+    high = page.evaluate("()=>[game.settings.preset, game.settings.renderDistance, game.settings.shadows]")
+    page.evaluate("()=>press(13)"); page.wait_for_timeout(450)          # down past View distance
     page.evaluate("()=>press(13)"); page.wait_for_timeout(450)          # down to Resolution
     before = page.evaluate("()=>game.settings.renderScale")
     page.evaluate("()=>press(15)"); page.wait_for_timeout(450)          # right: raise it a step
@@ -27,8 +32,10 @@ with sync_playwright() as p:
     page.evaluate("()=>press(1)"); page.wait_for_timeout(300)           # B: back to the title
     back = page.evaluate("()=>document.querySelector('.screen.open .title')?.textContent")
     font = page.evaluate("()=>getComputedStyle(document.body).fontSize")
+    print('presets:', ultra, high)
     print('focus after down:', f1, '| A opened:', heading, '| resolution', before, '->', after, '| B back to:', back, '| text size', font, 'css px (x2 device pixels)')
     ok = f1 == 'Settings' and heading == 'Settings' and after == before + 0.125 and back == 'BLOCKCRAFT'
+    ok = ok and ultra == ['ultra', 20, 'ultra'] and high == ['high', 12, 'high']
     # into a world, then Start pauses
     page.evaluate("()=>game.newWorld(12345)")
     for _ in range(120):

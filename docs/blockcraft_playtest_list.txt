@@ -5,6 +5,9 @@ This is the new game, phase 1 of the overhaul. It is only the foundation: a worl
 [ ] Controller: can you get round every menu with the D-pad and A / B without touching anything else? Is anything too small?
 [ ] Look speed and feel of the right stick (Settings > Controller look speed). Is the curve right?
 [ ] Day, sunset and night: night is meant to be dark but playable. Right?
+[ ] FISHING (new): make a rod (Crafting: 3 sticks + 2 string; string is 3 plant fibre from tall grass). Hold it, LT to cast into
+    water, wait, LT when it bites, then hold LT to keep the green bar on the fish. Too hard, too easy? Is the bobber easy to see?
+    Try different biomes and the sea for different fish.
 [ ] TOOLS (new): punching stone now takes ~7 seconds and gives nothing: make a wooden pickaxe first (planks + sticks). Do the
     break times feel right (dirt 1.25 s, a log 2 s, stone 2 s with a wooden pickaxe)? Watch the wear bar run down.
 [ ] CRAFTING (new): punch a tree for logs, Y, LB to Crafting: planks, then sticks. Find coal ore for torches. Tall grass gives

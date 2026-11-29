@@ -4,6 +4,7 @@
 // Tool maps: the grip at the bottom left, a stick running up and to the right, the head at the top.
 //   D T  stick shadow / light      d M L  head dark / mid / light      O  outline      G  guard      P  pommel      .  clear
 import { Tile } from './tiles.js';
+import { FISH } from '../items/fish.js';
 
 export const TOOL_ART = {
   pickaxe: [
@@ -130,6 +131,9 @@ function blank() {
 export function buildItemTiles(add) {
   for (const [kind, map] of Object.entries(TOOL_ART)) for (const [material, head] of Object.entries(TOOL_MATERIALS)) add(`item_${material}_${kind}`, toolTile(map, head));
 
+  // fish: a side view facing left, the body an oval, a forked tail, a fin on top and below, an eye; pattern by kind
+  for (const f of FISH) add(`item_fish_${f.key}`, fishTile(f));
+
   // a stick, drawn diagonally (from the first version)
   { const t = blank();
     for (let k = 0; k <= 10; k++) { const x = 3 + k, y = 13 - k; t.set(x, y, [150, 112, 66]); t.set(x + 1, y, [104, 76, 44]); if (k > 0) t.set(x, y + 1, [176, 136, 84]); }
@@ -169,4 +173,26 @@ export function buildItemTiles(add) {
     t.set(14, 8, [210, 40, 40]); t.set(13, 8, [240, 240, 240]);                // the float
     t.set(14, 12, [150, 150, 160]); t.set(13, 13, [150, 150, 160]); t.set(12, 12, [150, 150, 160]);   // the hook
     add('item_fishing_rod', t); }
+}
+
+/** A fish seen from the side, head to the left. Eels are long and thin; the rest share one shape. */
+export function fishTile(f) {
+  const { body, belly, fin, pattern } = f.colours, t = blank(), eel = f.key === 'eel';
+  const shade = (c, k) => c.map(v => Math.max(0, Math.min(255, Math.round(v * k))));
+  const cx = eel ? 7.5 : 6.5, cy = 8, rx = eel ? 6.5 : 5, ry = eel ? 1.6 : 3.2;
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+    const dx = (x - cx) / rx, dy = (y - cy) / ry;
+    if (dx * dx + dy * dy > 1) continue;
+    let c = y > cy + ry * 0.25 ? belly : body;
+    if (pattern === 'spots' && y <= cy && (x * 7 + y * 5) % 9 === 0) c = shade(body, 0.6);
+    if (pattern === 'stripes' && y <= cy + 1 && x % 3 === 0 && x > cx - rx + 2) c = shade(body, 0.65);
+    if (y === Math.round(cy - ry)) c = shade(body, 1.2);              // light along the back
+    t.set(x, y, c);
+  }
+  const tail = eel ? 14 : 12;                                         // the tail: a fork behind the body
+  for (let k = 0; k < (eel ? 2 : 3); k++) { t.set(tail + k, 7 - k, fin); t.set(tail + k, 9 + k, fin); t.set(tail, 8, fin); }
+  if (!eel) { t.set(6, 4, fin); t.set(7, 4, fin); t.set(8, 5, fin); t.set(7, 12, fin); t.set(8, 12, fin); }   // fins
+  t.set(Math.round(cx - rx + 2), 7, [20, 20, 20]);                    // the eye
+  t.set(Math.round(cx - rx + 2), 6, [240, 240, 240]);
+  return t;
 }

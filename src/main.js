@@ -2,7 +2,8 @@
 //   world/    the world: blocks, terrain, generation, chunks          render/   drawing it (Three.js)
 //   player/   the player's body and what it points at                 input/    keyboard, mouse and controller
 //   ui/       screens, menus and the HUD                              settings.js  the player's settings
-//   save/     saved worlds (what is kept, and where)
+//   save/     saved worlds (what is kept, and where)         items/    items, the inventory, crafting, tools
+//   play/     things the player does beyond walking and building (fishing)
 import { World } from './world/world.js';
 import { BLOCK, BLOCKS, IS_SOLID, LIGHT_OF, LIGHT_PASS } from './world/blocks.js';
 import { DAY_LENGTH_SECONDS, WORLD_HEIGHT } from './world/constants.js';
@@ -13,6 +14,9 @@ import { Input } from './input/input.js';
 import { Screens } from './ui/screens.js';
 import { Hud } from './ui/hud.js';
 import { InventoryScreen } from './ui/inventory.js';
+import { FishGameView } from './ui/fishgame.js';
+import { Fishing } from './play/fishing.js';
+import * as THREE from 'three';
 import { Inventory } from './items/inventory.js';
 import { itemOf } from './items/items.js';
 import { heldTool, canHarvest, suits, breakSeconds, hitsNeeded } from './items/tools.js';
@@ -43,6 +47,8 @@ class Game {
     this.input = new Input(this.canvas, this.settings);
     this.screens = new Screens(document.getElementById('screens'), this.input);
     this.hud = new Hud(document.getElementById('hud'), this.renderer.textures.tiles);
+    this.fishing = new Fishing(this.renderer.scene);
+    this.fishGame = new FishGameView(document.getElementById('hud'), this.renderer.textures.tiles);
     this.state = 'title';
     this.world = null;
     this.record = null;                         // the world's save record (save/saves.js)
@@ -165,6 +171,8 @@ class Game {
   }
 
   quitToTitle() {
+    this.fishing.stop();
+    this.fishGame.show(null);
     this.saveNow();                              // takes what it needs at once, so the world can go straight away
     this.world?.dispose();
     this.world = null;
@@ -285,10 +293,12 @@ class Game {
     this.time = (this.time + dt / DAY_LENGTH_SECONDS) % 1;
     this.sinceSave += dt;
     if (this.sinceSave >= AUTOSAVE_SECONDS) this.saveNow();
+    // while a fish is on the line the player stands still (the controls work the catch)
+    const move = this.fishing.reeling ? { ...this.input.emptyState(), use: s.use } : s;
     // physics in fixed steps of 1/120 s: the same movement at any frame rate (up to a quarter of a second per frame)
-    this.player.look(s);
+    this.player.look(move);
     this.physicsTime = Math.min(0.25, (this.physicsTime ?? 0) + dt);
-    while (this.physicsTime >= PHYSICS_STEP) { this.player.step(PHYSICS_STEP, s, this.world); this.physicsTime -= PHYSICS_STEP; }
+    while (this.physicsTime >= PHYSICS_STEP) { this.player.step(PHYSICS_STEP, move, this.world); this.physicsTime -= PHYSICS_STEP; }
     if (s.fly) this.hud.toast(this.player.flying ? 'Flying' : 'Walking', 1200);
 
     // hotbar
@@ -301,8 +311,38 @@ class Game {
     // what the player points at
     const p = this.player, d = p.lookDirection();
     this.target = raycast(this.world, p.x, p.eyeY, p.z, d.x, d.y, d.z, REACH);
+    if (this.updateFishing(dt, s)) return;
     this.updateBreaking(dt, s);
     this.updatePlacing(dt, s);
+  }
+
+  /**
+   * Fishing: with the rod in hand, use casts, hooks a biting fish, or reels in; during a catch it works the mini-game.
+   * Returns true while fishing takes the controls (no breaking or placing).
+   */
+  updateFishing(dt, s) {
+    const rod = this.inventory.hotbar[this.selected] === 'fishing_rod' && this.inventory.has('fishing_rod');
+    if (!rod) { if (this.fishing.active) this.fishing.stop(); this.fishGame.show(null); return false; }
+    const p = this.player, d = p.lookDirection(), eye = new THREE.Vector3(p.x, p.eyeY, p.z);
+    if (s.usePressed) {
+      const what = this.fishing.use(eye, new THREE.Vector3(d.x, d.y, d.z));
+      if (what === 'hooked') this.fishGame.show(this.fishing.catchGame, this.input.label('use'));
+    }
+    // the line leaves the rod's tip: a little ahead of the eye, to the right and below
+    const right = new THREE.Vector3(Math.cos(p.yaw), 0, -Math.sin(p.yaw));
+    const tip = eye.clone().addScaledVector(new THREE.Vector3(d.x, d.y, d.z), 0.6).addScaledVector(right, 0.3).add(new THREE.Vector3(0, -0.22, 0));
+    const daylight = this.renderer.materials.uniforms.daylight.value;
+    const event = this.fishing.update(dt, this.world, eye, tip, s.use, 0.2 + 0.8 * daylight);
+    this.fishGame.update(this.fishing.catchGame);
+    if (event?.bite) this.hud.toast(`Something's biting! Press ${this.input.label('use')}`, 1200);
+    if (event?.caught) {
+      this.inventory.add(`raw_${event.caught.key}`);
+      this.hud.toast(`You caught a ${event.caught.name}!`, 3000);
+      if (this.inventory.wearOut('fishing_rod')) this.hud.toast('Your Fishing Rod broke', 2500);
+    }
+    if (event?.lost) this.hud.toast(`The ${event.lost.name} got away`, 2500);
+    if (!this.fishing.reeling) this.fishGame.show(null);
+    return true;
   }
 
   /**

@@ -985,3 +985,20 @@ DONE  TOOLS AND BREAKING (rebuild, phase 4), the first version's rules and numbe
       Test: tests2/tools.py (14 hit counts; stone by hand 6.75 s and nothing; with a wooden pickaxe 2 s and a cobblestone, 58 of 59
       uses left; a worn pickaxe breaks; wear survives a save). play.py now breaks its stone with a wooden pickaxe. All 9 pass.
       This makes the start of a world Minecraft-like: punch trees, make planks, sticks and a wooden pickaxe before mining stone.
+DONE  FISHING (his request). With the fishing rod (3 sticks + 2 string) in hand, LT (right click) casts: the bobber flies in an
+      arc along a line from the rod and floats if it lands in water. After 5-18 s a fish bites: the bobber is pulled under and a
+      notice appears; press LT within 1.2 s to hook it. Then the CATCH MINI-GAME (controller-friendly): a tall track at the right
+      of the screen; the fish darts up and down; hold LT to lift the green catch zone, let go and it falls. Keep the fish in it
+      and the meter fills (caught); outside it empties (it got away). While a fish is on the line you stand still. The rod wears
+      by one per catch (64 uses). LT with nothing biting reels in; walking 34+ blocks away or putting the rod away does too.
+      12 FISH, by biome and water (deep = 6+ blocks: the sea, big lakes):
+        perch, carp (woods), trout (highlands, forest), pike (highlands, frost), salmon and arctic char (frost), catfish and
+        sunfish (desert), cod, mackerel and eel (deep water anywhere), golden carp (rare, anywhere). Difficulty 1-5 each.
+      Each has its own pixel picture (body, belly, fins, spots or stripes). Raw fish are food items (Food tab); eating, and
+      cooking them into dishes, come with hunger and the cooking table.
+      Balance, measured (tools/fishbalance.mjs, a steady automatic player at 60 fps): difficulty 1-2 caught 40/40, 3 38/40,
+      4 32/40, 5 18/40; doing nothing loses every time. (First tuning made difficulty 5 only 6/40; softened.)
+      The catch runs in 1/60 s steps inside each frame, so it plays the same if the frame rate drops.
+      Code: src/play/fishing.js, src/items/fish.js, src/ui/fishgame.js. Test: tests2/fishing.py. All 10 rebuild tests pass.
+      Picture: proof/rebuild_fishing.png (a bite; the catch mini-game). Not yet: fish you can see swimming (with creatures), a held
+      rod in your hand (the held-item view is not rebuilt yet), sounds.

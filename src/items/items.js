@@ -8,6 +8,7 @@
 //          'food'      eaten
 //   icon   for non-block items, the tile drawn as its picture
 import { BLOCKS } from '../world/blocks.js';
+import { FISH } from './fish.js';
 
 export const ITEMS = {};
 export const KINDS = [
@@ -37,6 +38,9 @@ for (const [material, t] of Object.entries(TOOL_TIERS)) for (const type of ['pic
   item(`${material}_${type}`, { name, kind: 'tool', icon: `item_${material}_${type}`, tool: { type, ...t } });
 }
 item('fishing_rod', { name: 'Fishing Rod', kind: 'tool', icon: 'item_fishing_rod', tool: { type: 'fishing_rod', durability: 64 } });
+
+// ---- food ----
+for (const f of FISH) item(`raw_${f.key}`, { name: `Raw ${f.name}`, kind: 'food', icon: `item_fish_${f.key}`, fish: f });
 
 /** The item at this key, or null. */
 export const itemOf = key => (key && ITEMS[key]) || null;

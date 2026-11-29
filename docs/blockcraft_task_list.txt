@@ -927,3 +927,16 @@ DONE  SUN SHADOWS and GRAPHICS PRESETS (rebuild, phase 2).
       test missed a button press when frames were slow (now waits for the game to answer).
       Pictures: proof/rebuild_shadows.png (left on, right off: a test structure with a leaf canopy, and a forest in the morning),
       proof/rebuild_settings_4k.png. tests2/shadowviews.py. ui4k.py now also checks the presets. All 5 rebuild tests pass.
+DONE  SAVING (rebuild, phase 3). Title > Play lists your worlds (newest first, with when they were last played and the seed);
+      New World at the top makes "World 1", "World 2", ...; choosing a world offers Play or Delete (Delete asks first, with
+      "No, keep it" chosen to start with). All by D-pad. Saved: every block you changed, where you are and which way you face,
+      flying, the time of day, the hotbar and the chosen slot. When: every 30 seconds, on pausing, on Save and Quit (pause menu),
+      and when the window is hidden or closed. Stored in the browser's IndexedDB (in the desktop app, its own profile). Only your
+      changes are stored; the natural world is rebuilt from the seed. Saves refer to blocks by name, so adding blocks later does
+      not break old worlds.
+      BUG FIXED: changes were lost when their chunk unloaded (walk ~200 blocks away and back: your building was gone). The world
+      now keeps every change, loaded or not, and puts them back when a chunk is rebuilt.
+      Code: src/save/storage.js, src/save/saves.js; World.changes; Game.saveNow / loadWorld / openWorlds.
+      Test: tests2/save.py (place and remove blocks; walk until their chunk unloads and come back; Save and Quit; reload the page;
+      load from the list: blocks, their light, position, time, slot, flying all back; delete). All 6 rebuild tests pass.
+      Pictures: proof/rebuild_worlds_4k.png (the world list and the delete question at 4K).

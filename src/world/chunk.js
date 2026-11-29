@@ -5,6 +5,9 @@ import { LIGHT_PASS } from './blocks.js';
 
 export const SECTION_VOLUME = CHUNK_SIZE * SECTION_HEIGHT * CHUNK_SIZE;
 
+/** Index of a block inside its chunk (0..65535): x fastest, then z, then y. Used for saving the player's changes. */
+export const blockIndex = (lx, y, lz) => (y * CHUNK_SIZE + lz) * CHUNK_SIZE + lx;
+
 /** Index of a block inside its section: x fastest, then z, then y. */
 export const sectionIndex = (lx, ly, lz) => (ly * CHUNK_SIZE + lz) * CHUNK_SIZE + lx;
 
@@ -14,8 +17,6 @@ export class Chunk {
     this.cz = cz;
     /** @type {(Uint16Array|null)[]} */
     this.sections = sections ?? new Array(SECTIONS_PER_CHUNK).fill(null);
-    /** Blocks the player changed, "x,y,z" (local) -> id: the part of a chunk that has to be saved. */
-    this.edits = new Map();
     /** Per column (x + z*16): one above the highest block that is not clear (rock, water, leaves). Above it is open sky. */
     this.skyTop = new Uint8Array(CHUNK_SIZE * CHUNK_SIZE);
     for (let lz = 0; lz < CHUNK_SIZE; lz++) for (let lx = 0; lx < CHUNK_SIZE; lx++) this.updateSkyTop(lx, lz);

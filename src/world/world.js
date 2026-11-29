@@ -1,5 +1,5 @@
 // The world as the game sees it: the chunks loaded round the player, block reads and writes, and the workers that build new chunks.
-import { Chunk } from './chunk.js';
+import { Chunk, blockIndex } from './chunk.js';
 import { Lighting } from './light.js';
 import { createGenerator } from './generator.js';
 import { CHUNK_SIZE, WORLD_HEIGHT, SEA_LEVEL } from './constants.js';
@@ -10,13 +10,18 @@ const chunkKey = (cx, cz) => `${cx},${cz}`;
 export class World {
   /**
    * @param {number} seed
+   * @param {Map<string, Map<number, number>>} changes  the player's changes so far, by chunk (from a save), kept up to date here
    * @param {{ onChunkLoaded?: (chunk: Chunk) => void, onChunkUnloaded?: (chunk: Chunk) => void,
    *           onBlockChanged?: (x: number, y: number, z: number) => void,
    *           onLightChanged?: (cx: number, cz: number, sy: number) => void,
    *           onFarTile?: (tile: object) => void }} hooks
    */
-  constructor(seed, hooks = {}) {
+  constructor(seed, changes = new Map(), hooks = {}) {
     this.seed = seed;
+    /** Every block the player changed: "cx,cz" -> Map(blockIndex -> id). Kept for chunks that are not loaded too, so changes
+     *  survive walking away and coming back, and are what gets saved. */
+    this.changes = changes;
+    this.unsaved = new Set();            // chunk keys changed since the last save
     this.hooks = hooks;
     /** The chunks in the world, built and lit. @type {Map<string, Chunk>} */
     this.chunks = new Map();
@@ -60,7 +65,10 @@ export class World {
     const lx = x - c.cx * CHUNK_SIZE, lz = z - c.cz * CHUNK_SIZE;
     c.set(lx, y, lz, id);
     c.updateSkyTop(lx, lz);
-    c.edits.set(`${lx},${y},${lz}`, id);
+    const key = chunkKey(c.cx, c.cz);
+    if (!this.changes.has(key)) this.changes.set(key, new Map());
+    this.changes.get(key).set(blockIndex(lx, y, lz), id);
+    this.unsaved.add(key);
     this.lighting.blockChanged(x, y, z);
     this.hooks.onBlockChanged?.(x, y, z);
     return true;
@@ -93,6 +101,7 @@ export class World {
       const chunk = this.arrived.shift(), key = chunkKey(chunk.cx, chunk.cz);
       this.pending.delete(key);
       if (Math.abs(chunk.cx - pcx) > drop || Math.abs(chunk.cz - pcz) > drop) continue;
+      this.applyChanges(chunk);
       this.lighting.lightChunk(chunk);               // this also puts it in this.chunks
       this.hooks.onChunkLoaded?.(chunk);
     }
@@ -109,6 +118,19 @@ export class World {
     const id = this.nextRequestId++;
     this.pending.set(key, id);
     this.workers[this.nextWorker++ % this.workers.length].postMessage({ seed: this.seed, id, cx, cz });
+  }
+
+  /** Put the player's changes back into a freshly built chunk (before it is lit and drawn). */
+  applyChanges(chunk) {
+    const changes = this.changes.get(chunkKey(chunk.cx, chunk.cz));
+    if (!changes) return;
+    const columns = new Set();
+    for (const [index, id] of changes) {
+      const lx = index & 15, lz = (index >> 4) & 15, y = index >> 8;
+      chunk.set(lx, y, lz, id);
+      columns.add(lz * CHUNK_SIZE + lx);
+    }
+    for (const c of columns) chunk.updateSkyTop(c % CHUNK_SIZE, Math.floor(c / CHUNK_SIZE));
   }
 
   /** Ask a worker to sample a far tile (distant land, see far.js); the answer goes to hooks.onFarTile. */

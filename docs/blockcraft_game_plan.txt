@@ -108,7 +108,7 @@ PHASES
  2. LOOKS: [done 2026-11-27: block light (torches, lava, glowstone) and proper flood-filled daylight] [done 2026-11-28: better water (moving surface, reflections of the
     sky)]; [done 2026-11-29: soft shadows from the sun]; [done 2026-11-28: clouds]; [done 2026-11-29: distant land beyond the view distance]; [done 2026-11-29: a graphics preset menu (High, Ultra) whose
     lowest setting is still sharp at 4K].
- 3. SAVING: worlds saved and loaded (the player's changes, where they are, the time).
+ 3. [done 2026-11-29] SAVING: worlds saved and loaded (the player's changes, where they are, the time).
  4. THE GAME, SYSTEM BY SYSTEM (each rewritten, with its test): inventory and the controller inventory screen; crafting; tools and
     breaking rules (nothing in one hit, tiers); farming; creatures and combat; villages and their people; trade, quests, the law,
     guilds, the journal; provinces, the calendar, taverns, notice boards; delves and crypts; horses and travel; magic; sound.

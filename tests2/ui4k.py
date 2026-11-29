@@ -47,10 +47,10 @@ with sync_playwright() as p:
             if page.evaluate("()=>game.state") == want: break
             page.wait_for_timeout(500)
         return page.evaluate("()=>game.state")
-    page.evaluate("()=>press(9, 2500)"); paused = wait_state('paused')  # Start (held long)
+    page.evaluate("()=>press(9, 6000)"); paused = wait_state('paused')  # Start (held long)
     shots.append(Image.open(io.BytesIO(page.screenshot())))
-    page.wait_for_timeout(3000)                                        # let go of Start first
-    page.evaluate("()=>press(0, 2500)"); resumed = wait_state('playing')  # A on Resume
+    page.wait_for_timeout(7000)                                        # let go of Start first
+    page.evaluate("()=>press(0, 6000)"); resumed = wait_state('playing')  # A on Resume
     print('start ->', paused, '| A ->', resumed, '| errors', errors[:3])
     ok = ok and paused == 'paused' and resumed == 'playing' and not errors
     W, H = shots[0].size

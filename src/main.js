@@ -2,6 +2,7 @@
 //   world/    the world: blocks, terrain, generation, chunks          render/   drawing it (Three.js)
 //   player/   the player's body and what it points at                 input/    keyboard, mouse and controller
 //   ui/       screens, menus and the HUD                              settings.js  the player's settings
+//   save/     saved worlds (what is kept, and where)
 import { World } from './world/world.js';
 import { BLOCK, BLOCKS, IS_SOLID, LIGHT_OF, LIGHT_PASS } from './world/blocks.js';
 import { DAY_LENGTH_SECONDS, WORLD_HEIGHT } from './world/constants.js';
@@ -12,14 +13,25 @@ import { Input } from './input/input.js';
 import { Screens } from './ui/screens.js';
 import { Hud } from './ui/hud.js';
 import { loadSettings, saveSettings, settingChanged } from './settings.js';
+import { listWorlds, loadChunks, saveWorld, deleteWorld } from './save/storage.js';
+import { newWorldRecord, currentBlockKeys, packChunk, unpackChunks } from './save/saves.js';
 
 const REACH = 5;                                // how far away a block can be touched
 const PLACE_REPEAT = 0.22;                      // seconds between blocks placed while the button is held
 const PHYSICS_STEP = 1 / 120;
 const BREAK_SPEEDUP = 3;                        // until tools are back, everything breaks three times faster than by bare hand
+const AUTOSAVE_SECONDS = 30;
 
 // Until the inventory is rebuilt, the hotbar holds a fixed set of blocks to build with.
 const STARTING_HOTBAR = [BLOCK.grass, BLOCK.dirt, BLOCK.stone, BLOCK.cobblestone, BLOCK.oak_planks, BLOCK.oak_log, BLOCK.glass, BLOCK.glowstone, BLOCK.torch];
+
+/** "World 1", "World 2", ...: the first number not already taken. */
+function nextWorldName(worlds) {
+  const taken = new Set(worlds.map(w => w.name));
+  let n = 1;
+  while (taken.has(`World ${n}`)) n++;
+  return `World ${n}`;
+}
 
 class Game {
   constructor() {
@@ -32,7 +44,10 @@ class Game {
     this.hud = new Hud(document.getElementById('hud'), this.renderer.textures.tiles);
     this.state = 'title';
     this.world = null;
+    this.record = null;                         // the world's save record (save/saves.js)
     this.player = null;
+    this.sinceSave = 0;
+    this.saving = Promise.resolve();
     this.time = 0.3;                            // time of day: 0.25 is noon, 0.75 midnight
     this.hotbar = STARTING_HOTBAR.slice();
     this.selected = 0;
@@ -40,6 +55,9 @@ class Game {
     this.placeTimer = 0;
     this.frames = { count: 0, since: performance.now(), fps: 0 };
     addEventListener('resize', () => this.renderer.resize());
+    // save when the window is hidden or closed (best effort: the autosave every 30 seconds is the safety net)
+    document.addEventListener('visibilitychange', () => { if (document.hidden && this.world) this.saveNow(); });
+    addEventListener('pagehide', () => { if (this.world) this.saveNow(); });
     this.showTitle();
     this.last = performance.now();
     requestAnimationFrame(t => this.frame(t));
@@ -58,9 +76,43 @@ class Game {
     this.screens.push(this.screens.makeScreen({
       title: 'BLOCKCRAFT', subtitle: 'THE REBUILD  ·  FOUNDATION', big: true, solid: true, noBack: true,
       items: [
-        { type: 'button', label: 'New World', onPress: () => this.newWorld(), hint: 'A new world with a random seed.' },
+        { type: 'button', label: 'Play', onPress: () => this.openWorlds(), hint: 'Your worlds, or a new one.' },
         { type: 'button', label: 'Settings', onPress: () => this.openSettings() },
         { type: 'button', label: 'Quit', onPress: () => window.close(), hint: 'Closes the game (in the desktop app or a launcher window).' },
+      ],
+    }));
+  }
+
+  /** The list of saved worlds, with New World at the top. Choosing a world offers Play and Delete. */
+  async openWorlds() {
+    const worlds = await listWorlds().catch(() => []);
+    const when = t => new Date(t).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+    this.screens.push(this.screens.makeScreen({
+      title: 'Worlds', solid: true, onBack: () => this.screens.pop(),
+      items: [
+        { type: 'button', label: 'New World', onPress: () => this.newWorld(undefined, nextWorldName(worlds)), hint: 'A new world with a random seed.' },
+        ...worlds.map(w => ({ type: 'button', label: w.name, hint: `Last played ${when(w.lastPlayed)}  ·  seed ${w.seed}`, onPress: () => this.openWorld(w) })),
+      ],
+    }));
+  }
+
+  openWorld(w) {
+    this.screens.push(this.screens.makeScreen({
+      title: w.name, subtitle: `Seed ${w.seed}`, solid: true, onBack: () => this.screens.pop(),
+      items: [
+        { type: 'button', label: 'Play', onPress: () => this.loadWorld(w) },
+        { type: 'button', label: 'Delete', onPress: () => this.confirmDelete(w) },
+        { type: 'button', label: 'Back', onPress: () => this.screens.pop() },
+      ],
+    }));
+  }
+
+  confirmDelete(w) {
+    this.screens.push(this.screens.makeScreen({
+      title: `Delete ${w.name}?`, subtitle: 'It cannot be brought back.', solid: true, onBack: () => this.screens.pop(),
+      items: [
+        { type: 'button', label: 'No, keep it', onPress: () => this.screens.pop() },
+        { type: 'button', label: 'Yes, delete it', onPress: async () => { await deleteWorld(w.id); this.showTitle(); this.openWorlds(); } },
       ],
     }));
   }
@@ -76,6 +128,7 @@ class Game {
 
   pause() {
     this.state = 'paused';
+    this.saveNow();
     this.hud.show(false);
     this.input.setMode('menu');
     this.breaking = null; this.hud.setBreaking(null);
@@ -85,7 +138,7 @@ class Game {
       items: [
         { type: 'button', label: 'Resume', onPress: () => this.resume() },
         { type: 'button', label: 'Settings', onPress: () => this.openSettings() },
-        { type: 'button', label: 'Quit to Title', onPress: () => this.quitToTitle(), hint: 'Changes to the world are not saved yet in this build.' },
+        { type: 'button', label: 'Save and Quit to Title', onPress: () => this.quitToTitle(), hint: 'The world is also saved every 30 seconds while you play.' },
       ],
     }));
   }
@@ -99,17 +152,34 @@ class Game {
   }
 
   quitToTitle() {
+    this.saveNow();                              // takes what it needs at once, so the world can go straight away
     this.world?.dispose();
     this.world = null;
+    this.record = null;
     this.renderer.setWorld(null);
     this.showTitle();
   }
 
   // ---- worlds ----
 
-  newWorld(seed = Math.floor(Math.random() * 2 ** 31)) {
+  /** Start a new world (saved from the start). */
+  newWorld(seed = Math.floor(Math.random() * 2 ** 31), name = 'New World') {
+    this.startWorld(newWorldRecord(seed, name), new Map());
+    this.saveNow();
+  }
+
+  /** Load a saved world: its changes, then the world round where the player left off. */
+  async loadWorld(record) {
+    this.screens.closeAll();
+    this.screens.push(this.screens.loadingScreen(`Loading ${record.name}…`));
+    const chunks = await loadChunks(record.id);
+    this.startWorld(record, unpackChunks(chunks, record.blockKeys));
+  }
+
+  startWorld(record, changes) {
     this.world?.dispose();
-    this.world = new World(seed, {
+    this.record = record;
+    this.world = new World(record.seed, changes, {
       onChunkLoaded: c => this.renderer.chunkLoaded(c),
       onChunkUnloaded: c => this.renderer.chunkUnloaded(c),
       onBlockChanged: (x, y, z) => this.renderer.blockChanged(x, y, z),
@@ -117,14 +187,43 @@ class Game {
       onFarTile: tile => this.renderer.farLand.tileArrived(tile),
     });
     this.renderer.setWorld(this.world);
-    const spawn = this.world.findSpawn();
+    const saved = record.player, spawn = saved ?? this.world.findSpawn();
     this.player = new Player(spawn.x, spawn.y, spawn.z);
-    this.time = 0.3;
+    if (saved) Object.assign(this.player, { yaw: saved.yaw, pitch: saved.pitch, flying: saved.flying });
+    this.time = record.time ?? 0.3;
+    this.hotbar = record.hotbar ? record.hotbar.map(k => BLOCK[k] ?? BLOCK.air) : STARTING_HOTBAR.slice();
+    this.selected = record.selected ?? 0;
+    this.sinceSave = 0;
     this.screens.closeAll();
     this.loading = this.screens.loadingScreen('Building the world…');
     this.screens.push(this.loading);
     this.state = 'loading';
     this.hud.setHotbar(this.hotbar, this.selected);
+  }
+
+  /**
+   * Save the world: its record (where the player is, the time, the hotbar) and every chunk changed since the last save.
+   * Everything is gathered at once, so the world can be closed straight after; the writing finishes in the background.
+   * @returns {Promise<void>}
+   */
+  saveNow() {
+    if (!this.world || !this.record) return this.saving;
+    const p = this.player, w = this.world;
+    Object.assign(this.record, {
+      lastPlayed: Date.now(), time: this.time, selected: this.selected, blockKeys: currentBlockKeys(),
+      hotbar: this.hotbar.map(id => BLOCKS[id].key),
+      player: p ? { x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, flying: p.flying } : null,
+    });
+    const chunks = [...w.unsaved].map(key => [key, packChunk(w.changes.get(key))]);
+    w.unsaved.clear();
+    this.sinceSave = 0;
+    const record = structuredClone(this.record);
+    this.saving = this.saving.then(() => saveWorld(record, chunks)).catch(e => {
+      console.warn('save failed', e);
+      for (const [key] of chunks) w.unsaved.add(key);            // try those chunks again next time
+      this.hud.toast('Could not save the world', 4000);
+    });
+    return this.saving;
   }
 
   // ---- the loop ----
@@ -161,7 +260,7 @@ class Game {
       while (this.world.isSolid(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z)) && p.y < WORLD_HEIGHT) p.y++;
       this.hud.show(true);
       this.resume();
-      this.hud.toast(`Seed ${this.world.seed}`);
+      this.hud.toast(`${this.record.name}  ·  seed ${this.world.seed}`);
     }
   }
 
@@ -169,6 +268,8 @@ class Game {
     const s = this.input.state;
     if (s.pause) { this.pause(); return; }
     this.time = (this.time + dt / DAY_LENGTH_SECONDS) % 1;
+    this.sinceSave += dt;
+    if (this.sinceSave >= AUTOSAVE_SECONDS) this.saveNow();
     // physics in fixed steps of 1/120 s: the same movement at any frame rate (up to a quarter of a second per frame)
     this.player.look(s);
     this.physicsTime = Math.min(0.25, (this.physicsTime ?? 0) + dt);

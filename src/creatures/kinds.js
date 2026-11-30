@@ -56,7 +56,8 @@ export const KINDS = {
     ],
   },
   villager: {
-    name: 'Villager', behaviour: 'villager', size: [0.6, 1.9], health: Infinity, speed: 1.3, run: 3, drops: [],
+    name: 'Villager', behaviour: 'villager', size: [0.6, 1.9], health: 12, speed: 1.3, run: 3.6, drops: [],
+    guard: { health: 30, bite: 4, reach: 1.7, cooldown: 1.2, run: 4.2 },   // guards are tougher, and armed
     model: [                                                                  // robe and trim coloured by job when spawned
       ['head', [0, 28, 0], [8, 8, 8], [198, 150, 112]], ['nose', [0, 27, -4.6], [2, 3, 1.2], [176, 128, 96]],
       ['eyeL', [-2, 29, -4.1], [1.5, 1, 0.5], [40, 50, 70]], ['eyeR', [2, 29, -4.1], [1.5, 1, 0.5], [40, 50, 70]],

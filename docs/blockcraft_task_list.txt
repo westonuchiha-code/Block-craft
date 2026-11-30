@@ -1122,3 +1122,13 @@ DONE  VILLAGES, FIRST PART (rebuild), from the first version:
       Test: tests2/villages.py. All 17 rebuild tests pass. Pictures: proof/rebuild_village.png, proof/rebuild_villagers.png.
       Next for villages: the law and guards (hurting villagers, bounties), taverns and notice boards, roads between villages,
       quests, and the crops the shops sold in the first version (tomatoes, peppers, corn, grapes, pumpkins, melons).
+DONE  THE LAW AND GUARDS (rebuild), Daggerfall's law as the first version had it:
+      - Villages have names now (the first version's: Elderhold, Ravenford...).
+      - Villagers can be hurt (12 health; guards 30). A struck villager runs off; a struck guard fights back (bites 4).
+      - CRIMES, if a villager within 10 blocks sees them: assault 40 gold, murder 300, wrecking the village's buildings 6 (any block
+        the village put down). They add to your bounty in that village (up to 2000). "Wanted in Elderhold for assault".
+      - While wanted there: nobody trades with you ("Answer to the guard before you come to me"), and any guard within 16 blocks
+        comes to ARREST you: pay the fine; go to the cells (one day per 60 gold, at most 7: you come out in the morning); or resist
+        (60 more on your head, and every guard nearby fights you). Talking to a guard while wanted is giving yourself up.
+      - Bounties are saved with the world. Provinces (word of violent crimes reaching every village in one) come with provinces.
+      Test: tests2/law.py. All 18 rebuild tests pass.

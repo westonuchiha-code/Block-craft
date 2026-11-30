@@ -16,6 +16,7 @@ import { Hud } from './ui/hud.js';
 import { InventoryScreen } from './ui/inventory.js';
 import { TradeScreen } from './ui/trade.js';
 import { SHOPS, GREET, JOB_TITLE } from './play/trade.js';
+import { Law, CRIME, jailDays } from './play/law.js';
 import { FishGameView } from './ui/fishgame.js';
 import { Fishing } from './play/fishing.js';
 import { Vitals, AIR_SECONDS, MAX_FOOD } from './play/vitals.js';
@@ -235,6 +236,8 @@ class Game {
     this.vitals.onHurt = () => this.hud.flashHurt();
     this.sacks.load(record.sacks);
     this.farming = new Farming(record.farming);
+    this.law = new Law(record.bounty);
+    this.arrestCooldown = 0;
     this.creatures.clear();
     this.sinceSave = 0;
     this.screens.closeAll();
@@ -258,6 +261,7 @@ class Game {
       vitals: this.vitals.toJSON(),
       sacks: this.sacks.toJSON(),
       farming: this.farming.toJSON(),
+      bounty: this.law.toJSON(),
       player: p ? { x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, flying: p.flying } : null,
     });
     const chunks = [...w.unsaved].map(key => [key, packChunk(w.changes.get(key))]);
@@ -380,8 +384,11 @@ class Game {
   updateCreatures(dt) {
     const p = this.player, daylight = this.renderer.materials.uniforms.daylight.value;
     p.dead = this.vitals.dead;                                    // (hostile creatures leave the dead alone)
+    p.wantedIn = this.law.wantedIn;                               // (guards come for a wanted player)
+    this.arrestCooldown = Math.max(0, this.arrestCooldown - dt);
     const light = (x, y, z) => { const l = this.renderer.lightAt(x, y, z); return Math.max(l.sky, l.glow); };
     for (const e of this.creatures.update(dt, this.world, p, daylight, light)) {
+      if (e.arrest) { if (this.arrestCooldown <= 0 && this.state === 'playing') this.openArrest(e.arrest); continue; }
       // armour turns away 4% of a blow per protection point, at most 80% (it does not help against falls, drowning or hunger)
       const cut = Math.min(0.8, this.inventory.armourPoints * 0.04);
       this.vitals.hurt(cut > 0 ? Math.max(0.5, Math.round(e.bite * (1 - cut) * 2) / 2) : e.bite);
@@ -406,7 +413,12 @@ class Game {
     this.attackCooldown = 0.5;
     this.renderer.hand.startSwing();
     const tool = heldTool(this.inventory, this.selected);
-    const drops = this.creatures.hit(hit.creature, attackDamage(tool), p.x, p.z);
+    const victim = hit.creature;
+    const drops = this.creatures.hit(victim, attackDamage(tool), p.x, p.z);
+    if (victim.village) {                                         // a villager struck (or killed): a crime, if anyone saw it
+      const killed = drops !== null;
+      if (this.creatures.witness(victim.village, victim.x, victim.y, victim.z, killed ? victim : null)) this.crime(victim.village, killed ? 'murder' : 'assault');
+    }
     this.vitals.exhaust(0.1);
     if (tool && this.inventory.wearOut(tool.key)) this.hud.toast(`Your ${tool.name} broke`, 2500);
     if (drops) {
@@ -416,6 +428,39 @@ class Game {
     return true;
   }
 
+  /** A crime seen in a village: the bounty there grows; the first one makes you wanted. */
+  crime(village, kind) {
+    if (this.law.commit(village, kind)) this.hud.toast(`Wanted in ${village.name} for ${CRIME[kind][1]}`, 4000);
+  }
+
+  /**
+   * A guard stops a wanted player: pay the fine, go to the cells, or resist. (Time stands still while the choice is open.)
+   */
+  openArrest(guard) {
+    const v = guard.village, fine = this.law.of(v), days = jailDays(fine);
+    this.state = 'arrest';
+    this.hud.show(false);
+    this.input.setMode('menu');
+    this.breaking = null; this.hud.setBreaking(null);
+    document.body.classList.remove('playing');
+    const done = message => { this.arrestCooldown = 8; this.screens.closeAll(); this.resume(); if (message) this.hud.toast(message, 4000); this.saveNow(); };
+    this.screens.push(this.screens.makeScreen({
+      title: `Halt! You are wanted in ${v.name}.`, subtitle: `The fine is ${fine} gold. Pay it, or come quietly.`, noBack: true,
+      items: [
+        { type: 'button', label: `Pay the fine (${fine} gold)`, disabled: !this.inventory.has('gold', fine),
+          onPress: () => { this.inventory.take('gold', fine); this.law.clear(v); done('Paid in full. Keep your hands to yourself in future.'); } },
+        { type: 'button', label: `Go to the cells (${days} ${days === 1 ? 'day' : 'days'})`,
+          onPress: () => { this.law.clear(v); this.time = 0.27; done(`${days} ${days === 1 ? 'day' : 'days'} in the cells of ${v.name}. You are free to go.`); } },
+        { type: 'button', label: 'Resist arrest', hint: 'Sixty more on your head, and every guard nearby will fight you.',
+          onPress: () => {
+            this.law.commit(v, 'assault', 20);                      // (60 in all: resisting)
+            for (const c of this.creatures.list) if (c.village === v && c.job === 'guard' && Math.hypot(c.x - guard.x, c.z - guard.z) < 40) c.angry = 60;
+            done('You resist. The guards draw their swords.');
+          } },
+      ],
+    }));
+  }
+
   /** Use on a villager in the crosshair (nearer than the block behind): talk, and trade with those who keep a shop. */
   updateTalking(s) {
     if (!s.usePressed) return false;
@@ -423,6 +468,11 @@ class Game {
     const hit = this.creatures.hitTest(new THREE.Vector3(p.x, p.eyeY, p.z), d, 4, true);
     if (!hit || hit.creature.kind !== 'villager' || (this.target && this.target.distance < hit.distance)) return false;
     const c = hit.creature, shop = SHOPS[c.job], lines = GREET[c.job] ?? GREET.villager;
+    if (this.law.of(c.village) > 0) {                             // wanted here: guards arrest you, nobody else will deal with you
+      if (c.job === 'guard') this.openArrest(c);
+      else this.hud.toast(`${JOB_TITLE[c.job]}: “You are wanted here. Answer to the guard before you come to me.”`, 3500);
+      return true;
+    }
     const greeting = lines[Math.floor(Math.random() * lines.length)];
     if (!shop) { this.hud.toast(`${JOB_TITLE[c.job]}: “${greeting}”`, 3500); return true; }
     this.state = 'trading';
@@ -636,6 +686,8 @@ class Game {
     const b = BLOCKS[this.world.getBlock(x, y, z)];
     this.world.setBlock(x, y, z, BLOCK.air);
     this.vitals.exhaust(0.005);
+    for (const v of this.world.generator.villages.villagesNear(x, z, 0))           // part of a village: wrecking it, if anyone sees
+      if (v.built.has(`${x},${y},${z}`) && this.creatures.witness(v, x, y, z)) this.crime(v, 'vandal');
     if (!harvest) return;
     if (b.crop) { for (const [key, n] of this.farming.harvest(b)) this.inventory.add(key, n); return; }
     if (b.drops && Math.random() < b.dropChance) this.inventory.add(b.drops);

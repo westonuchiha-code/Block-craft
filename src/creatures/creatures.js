@@ -146,6 +146,7 @@ export class Creatures {
         const [x, z] = h.outside;
         const c = this.add('villager', x + 0.5, h.y + 1, z + 0.5, { colours: VILLAGER_CLOTHES[h.job], job: h.job, home: h, village: v });
         c.state = 'idle'; c.timer = rand(0.5, 3);
+        if (h.job === 'guard') c.health = c.k.guard.health;
       }
     }
   }
@@ -184,7 +185,7 @@ export class Creatures {
       }
       if (c.k.behaviour === 'swimmer') this.swim(c, dt, world, player);
       else if (c.k.behaviour === 'flyer') this.fly(c, dt, world, player, events);
-      else if (c.k.behaviour === 'villager') this.live(c, dt, world, player, daylight);
+      else if (c.k.behaviour === 'villager') this.live(c, dt, world, player, daylight, events);
       else this.think(c, dt, world, player, events);
       this.draw(c, dt, brightness(c.x, c.y + c.k.size[1] / 2, c.z));
     }
@@ -303,12 +304,23 @@ export class Creatures {
    * A villager's day: wander about the village (round the plaza and their own house), stopping to stand now and then; turn to
    * face a player who stands close; at night, walk to the step outside their door and then inside.
    */
-  live(c, dt, world, player, daylight) {
+  live(c, dt, world, player, daylight, events) {
     const h = c.home, v = c.village, k = c.k;
-    c.timer -= dt;
-    const pd = Math.hypot(player.x - c.x, player.z - c.z);
+    c.timer -= dt; c.cooldown = Math.max(0, c.cooldown - dt); c.angry = Math.max(0, c.angry - dt);
+    const pd = Math.hypot(player.x - c.x, player.z - c.z), toward = [(player.x - c.x) / (pd || 1), (player.z - c.z) / (pd || 1)];
     let dir = null, speed = 0;
-    if (daylight < 0.3) {                                                   // night: home
+    const wanted = !player.dead && !player.flying && player.wantedIn?.has(v.key);
+    if (c.job === 'guard' && c.angry > 0 && !player.dead) {               // a guard fighting the player (resisted, or was struck)
+      dir = toward; speed = k.guard.run;
+      if (pd < k.guard.reach && Math.abs(player.y - c.y) < 1.8 && c.cooldown <= 0) { events.push({ bite: k.guard.bite, from: c }); c.cooldown = k.guard.cooldown; }
+      if (pd < k.guard.reach * 0.8) speed = 0;
+    } else if (c.job === 'guard' && wanted && pd < 16) {                  // a guard who spots a wanted player comes to arrest them
+      if (pd > 2.5) { dir = toward; speed = k.guard.run; }
+      else { c.yaw = turnTowards(c.yaw, Math.atan2(-toward[0], -toward[1]), dt * 6); events.push({ arrest: c }); }
+    } else if (c.state === 'flee') {                                      // struck: runs off
+      dir = [-toward[0], -toward[1]]; speed = k.run;
+      if (c.timer <= 0) { c.state = 'idle'; c.timer = rand(2, 4); }
+    } else if (daylight < 0.3) {                                                   // night: home
       const atStep = Math.hypot(h.outside[0] + 0.5 - c.x, h.outside[1] + 0.5 - c.z) < 1.2;
       const goal = c.indoors || atStep ? [h.inside[0] + 0.5, h.inside[2] + 0.5] : [h.outside[0] + 0.5, h.outside[1] + 0.5];
       if (atStep) c.indoors = true;
@@ -399,14 +411,19 @@ export class Creatures {
     if (c.hurt > 0) m.material.color.setRGB(Math.min(1, k * 1.6), k * 0.45, k * 0.45); else m.material.color.setRGB(k, k, k);
   }
 
+  /** A living villager of this village close enough to see what happens at a spot (10 blocks), other than `besides`. */
+  witness(village, x, y, z, besides = null) {
+    return this.list.find(c => c.village === village && c !== besides && Math.abs(c.y - y) < 5 && Math.hypot(c.x - x, c.z - z) < 10) ?? null;
+  }
+
   // ---- being hit ----
 
   /** The creature a ray from origin along dir (unit) meets first within maxDistance: { creature, distance } or null.
-  *  Villagers (who cannot be hurt) are only found with includeAll, for talking to them. */
+  *  (includeAll is kept for talking: every creature that can be hit can be talked to.) */
   hitTest(origin, dir, maxDistance, includeAll = false) {
     let best = null;
     for (const c of this.list) {
-      if (c.k.health === Infinity && !(includeAll && c.kind === 'villager')) continue;
+      if (c.k.health === Infinity) continue;
       const [w, h] = c.k.size, half = w / 2 + 0.1;
       const t = rayBox(origin, dir, [c.x - half, c.y, c.z - half], [c.x + half, c.y + h + 0.1, c.z + half]);
       if (t !== null && t <= maxDistance && (!best || t < best.distance)) best = { creature: c, distance: t };
@@ -430,6 +447,7 @@ export class Creatures {
     }
     if (c.k.behaviour === 'defender') c.angry = 10;
     else if (c.k.aggro) c.angry = c.k.memory;                               // hostile: now it is after you
+    else if (c.job === 'guard') c.angry = 30;                               // strike a guard and he fights back
     else this.startFleeing(c);
     return null;
   }

@@ -12,6 +12,9 @@ import { hash3, makeRng } from '../core/noise.js';
 
 export const REGION = 192;
 const RADIUS = 40;                                     // how far a village's blocks can reach from its plaza
+// names (the first version's parts): a word and an ending, chosen by the region
+const NAME_A = ['Raven', 'Oak', 'Stone', 'Thorn', 'Ash', 'Elder', 'Black', 'Wolf', 'Mill', 'Brook', 'Iron', 'Fern', 'Mead', 'Hollow', 'Grey', 'Cold'];
+const NAME_B = ['ford', 'wick', 'dale', 'stead', 'mere', 'haven', 'cross', 'field', 'hold', 'bury', 'moor', 'well', 'gate', 'ton'];
 export const JOBS = ['farmer', 'blacksmith', 'baker', 'fisher', 'villager', 'guard', 'cleric', 'librarian', 'farmer', 'villager'];
 
 /** Building materials by biome. */
@@ -39,6 +42,10 @@ export function createVillages(generator, seed) {
         const k = (start + i * 37) % (N * N);
         const cx = rx * REGION + 46 + (k % N) * G, cz = rz * REGION + 46 + Math.floor(k / N) * G;
         if (siteOk(cx, cz)) v = plan(cx, cz, rnd);
+      }
+      if (v) {
+        v.key = `${v.cx},${v.cz}`;
+        v.name = NAME_A[Math.floor(hash3(rx, 31, rz, seed + 700) * NAME_A.length)] + NAME_B[Math.floor(hash3(rx, 32, rz, seed + 701) * NAME_B.length)];
       }
     }
     cache.set(key, v);
@@ -196,6 +203,8 @@ export function createVillages(generator, seed) {
       }
     }
 
+    v.built = new Set();                                             // every block the village put down (to know what is theirs)
+    for (const [key, id] of blocks) if (id !== BLOCK.air) v.built.add(key);
     // index the blocks by chunk, so building a chunk only looks at its own
     for (const [key, id] of blocks) {
       const [x, y, z] = key.split(',').map(Number), ck = `${Math.floor(x / 16)},${Math.floor(z / 16)}`;

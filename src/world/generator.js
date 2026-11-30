@@ -5,6 +5,7 @@ import { BLOCK, woodBlock } from './blocks.js';
 import { BIOME, TREES_BY_BIOME } from './biomes.js';
 import { createTerrain } from './terrain.js';
 import { buildTree, TREE_REACH } from './trees.js';
+import { createVillages } from './villages.js';
 import { CHUNK_SIZE, SECTION_HEIGHT, SECTIONS_PER_CHUNK, WORLD_HEIGHT, SEA_LEVEL, TREE_LINE, LAVA_LEVEL } from './constants.js';
 
 const CAVE_WIDTH = 0.075;
@@ -123,6 +124,8 @@ export function createGenerator(seed) {
     if (treeCache.has(key)) return treeCache.get(key);
     let tree = null;
     const v = candidate(x, z);
+    // no trees in a village (they would stand in its houses, paths and fields)
+    if (v >= 0 && villages.villagesNear(x, z, 0).some(vl => Math.hypot(vl.cx - x, vl.cz - z) < 34)) { treeCache.set(key, null); return null; }
     if (v >= 0) {
       let wins = true;
       for (let dx = -2; dx <= 2 && wins; dx++) for (let dz = -2; dz <= 2; dz++) {
@@ -193,10 +196,14 @@ export function createGenerator(seed) {
       const here = get(bx - x0, by, bz - z0);
       if (here === BLOCK.air || here === BLOCK.tall_grass || BLOCK_IS_LEAVES.has(here)) put(bx - x0, by, bz - z0, log);
     }
+    // villages: their planned blocks go in last (clearing any tree in the way of a house or the plaza)
+    const v = villages.blocksInChunk(cx, cz);
+    for (let i = 0; i < v.length; i += 4) put(v[i] - x0, v[i + 1], v[i + 2] - z0, v[i + 3]);
     return sections;
   }
 
-  return { ...terrain, blockAt, generateChunk, treeRootedAt, treeChance };
+  const villages = createVillages({ column, biomeAt: terrain.biomeAt }, seed);
+  return { ...terrain, blockAt, generateChunk, treeRootedAt, treeChance, villages };
 }
 
 const BLOCK_IS_LEAVES = new Set(['maple', 'oak', 'birch', 'spruce', 'palm'].map(w => woodBlock(w, 'leaves')));

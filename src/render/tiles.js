@@ -396,6 +396,18 @@ export function buildTiles() {
     }
   }
 
+  // STONE BRICKS: four courses of offset bricks with dark mortar
+  { const r = rng(77), t = new Tile();
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const row = Math.floor(y / 4), mortar = y % 4 === 3 || (x + (row % 2) * 4) % 8 === 7, k = 0.9 + r() * 0.15;
+      t.set(x, y, mortar ? [72, 72, 76] : [138, 138, 142].map(v => Math.round(v * k)));
+    }
+    add('stone_bricks', t); }
+  // DIRT PATH: trodden earth, paler and smoother than dirt, with a few pebbles
+  { const r = rng(78), t = new Tile();
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) t.set(x, y, r() < 0.06 ? [150, 140, 120] : [148, 116, 76].map(v => Math.round(v * (0.92 + r() * 0.12))));
+    add('dirt_path', t); }
+
   // GLASS: pale blue with a bright frame and two diagonal glints; mostly see-through
   { const t = new Tile();
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) t.set(x, y, [200, 228, 240], 0);

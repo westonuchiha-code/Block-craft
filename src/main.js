@@ -17,12 +17,13 @@ import { InventoryScreen } from './ui/inventory.js';
 import { TradeScreen } from './ui/trade.js';
 import { SHOPS, GREET, JOB_TITLE } from './play/trade.js';
 import { Law, CRIME, jailDays } from './play/law.js';
+import { Quests, BEAST_NAME, giverKey, direction, paces } from './play/quests.js';
 import { FishGameView } from './ui/fishgame.js';
 import { Fishing } from './play/fishing.js';
 import { Vitals, AIR_SECONDS, MAX_FOOD } from './play/vitals.js';
 import { Sacks } from './play/sacks.js';
 import { Farming } from './play/farming.js';
-import { Creatures } from './creatures/creatures.js';
+import { Creatures, groundAt } from './creatures/creatures.js';
 import { useFog } from './creatures/models.js';
 import * as THREE from 'three';
 import { Inventory } from './items/inventory.js';
@@ -175,6 +176,11 @@ class Game {
     document.body.classList.remove('playing');
     this.screens.push(new InventoryScreen(this.screens, this.inventory, {
       tiles: this.renderer.textures.tiles, selected: this.selected, onClose: () => this.resume(), stations: this.stationsNear(),
+      work: () => this.quests.list.map(q => ({
+        title: q.kind === 'hunt' ? `Hunt the ${BEAST_NAME[q.beast]}  ·  ${q.villageName}` : `For the ${JOB_TITLE[q.giverJob].toLowerCase()} of ${q.villageName}`,
+        goal: this.quests.goal(q, this.player),
+        left: q.state === 'done' ? 'done' : q.due === this.day ? 'last day' : `${q.due - this.day} days left`,
+      })),
     }));
   }
 
@@ -237,6 +243,8 @@ class Game {
     this.sacks.load(record.sacks);
     this.farming = new Farming(record.farming);
     this.law = new Law(record.bounty);
+    this.quests = new Quests(record.quests);
+    this.day = record.day ?? 1;                              // days since the world began (sleeping and the cells count)
     this.arrestCooldown = 0;
     this.creatures.clear();
     this.sinceSave = 0;
@@ -262,6 +270,7 @@ class Game {
       sacks: this.sacks.toJSON(),
       farming: this.farming.toJSON(),
       bounty: this.law.toJSON(),
+      quests: this.quests.toJSON(), day: this.day,
       player: p ? { x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, flying: p.flying } : null,
     });
     const chunks = [...w.unsaved].map(key => [key, packChunk(w.changes.get(key))]);
@@ -334,7 +343,9 @@ class Game {
     const s = this.input.state;
     if (s.pause) { this.pause(); return; }
     if (s.inventory) { this.openInventory(); return; }
+    const before = this.time;
     this.time = (this.time + dt / DAY_LENGTH_SECONDS) % 1;
+    if (this.time < before) this.newDay();
     this.sinceSave += dt;
     if (this.sinceSave >= AUTOSAVE_SECONDS) this.saveNow();
     // while a fish is on the line the player stands still (the controls work the catch)
@@ -357,6 +368,7 @@ class Game {
     const p = this.player, d = p.lookDirection();
     this.target = raycast(this.world, p.x, p.eyeY, p.z, d.x, d.y, d.z, REACH);
     this.updateCreatures(dt);
+    this.updateHunts();
     this.farming.update(dt, this.world);
     if (this.updateFishing(dt, s)) return;
     if (this.updateTalking(s)) return;
@@ -421,6 +433,10 @@ class Game {
     }
     this.vitals.exhaust(0.1);
     if (tool && this.inventory.wearOut(tool.key)) this.hud.toast(`Your ${tool.name} broke`, 2500);
+    if (drops && victim.questId) {
+      const q = this.quests.list.find(o => o.id === victim.questId);
+      if (q) { q.state = 'done'; this.hud.toast(`You killed the ${BEAST_NAME[q.beast]}. Report to a guard of ${q.villageName}.`, 4000); }
+    }
     if (drops) {
       for (const [key, n] of drops) this.inventory.add(key, n);
       if (drops.length) this.hud.toast(drops.map(([key, n]) => `${n} ${itemOf(key).name}`).join(', '), 2500);
@@ -450,7 +466,7 @@ class Game {
         { type: 'button', label: `Pay the fine (${fine} gold)`, disabled: !this.inventory.has('gold', fine),
           onPress: () => { this.inventory.take('gold', fine); this.law.clear(v); done('Paid in full. Keep your hands to yourself in future.'); } },
         { type: 'button', label: `Go to the cells (${days} ${days === 1 ? 'day' : 'days'})`,
-          onPress: () => { this.law.clear(v); this.time = 0.27; done(`${days} ${days === 1 ? 'day' : 'days'} in the cells of ${v.name}. You are free to go.`); } },
+          onPress: () => { this.law.clear(v); this.time = 0.27; this.newDay(days); done(`${days} ${days === 1 ? 'day' : 'days'} in the cells of ${v.name}. You are free to go.`); } },
         { type: 'button', label: 'Resist arrest', hint: 'Sixty more on your head, and every guard nearby will fight you.',
           onPress: () => {
             this.law.commit(v, 'assault', 20);                      // (60 in all: resisting)
@@ -474,21 +490,125 @@ class Game {
       return true;
     }
     const greeting = lines[Math.floor(Math.random() * lines.length)];
+    if (c.job === 'guard') {                                      // a guard pays for beasts killed for this village
+      const done = this.quests.list.filter(q => q.kind === 'hunt' && q.state === 'done' && q.village === c.village.key);
+      if (done.length) {
+        const gold = done.reduce((n, q) => n + q.reward, 0);
+        for (const q of done) this.quests.finish(q);
+        this.inventory.add('gold', gold);
+        this.hud.toast(`Guard: “Good riddance to it. Here is your reward.”  (${gold} gold)`, 4000);
+        return true;
+      }
+    }
     if (!shop) { this.hud.toast(`${JOB_TITLE[c.job]}: “${greeting}”`, 3500); return true; }
     this.state = 'trading';
     this.hud.show(false);
     this.input.setMode('menu');
     document.body.classList.remove('playing');
     this.screens.push(new TradeScreen(this.screens, this.inventory, this.renderer.textures.tiles, {
-      title: `${JOB_TITLE[c.job]}  ·  ${shop.title}`, greeting: `“${greeting}”`, shop, onClose: () => this.resume(),
-      heal: price => {
-        if (this.vitals.health >= 20) return 'You are not hurt.';
-        if (!this.inventory.take('gold', price)) return 'You cannot afford the donation.';
-        this.vitals.health = 20;
-        return 'The cleric prays over you. Your wounds close.';
-      },
+      title: `${JOB_TITLE[c.job]}  ·  ${c.job === 'innkeeper' ? c.village.tavernName : shop.title}`, greeting: `“${greeting}”`, shop, onClose: () => this.resume(),
+      extras: this.shopExtras(c, shop),
     }));
     return true;
+  }
+
+  /**
+   * The rows of a shop that are not goods: the cleric's mending, the innkeeper's rooms and news, and the shopkeeper's work
+   * (offered, or handed in). Each row's act() does it and returns what is said.
+   */
+  shopExtras(c, shop) {
+    const rows = [], inv = this.inventory;
+    if (shop.heal) rows.push({ label: 'Mend your wounds', price: shop.heal, icon: 'bread', act: () => {
+      if (this.vitals.health >= 20) return 'You are not hurt.';
+      if (!inv.take('gold', shop.heal)) return 'You cannot afford the donation.';
+      this.vitals.health = 20;
+      return 'The cleric prays over you. Your wounds close.';
+    } });
+    if (shop.room) {
+      rows.push({ label: 'A room for the night', price: shop.room, icon: 'bed', act: () => {
+        if (this.renderer.materials.uniforms.daylight.value >= 0.35) return 'Rooms are for the night. Come back after dark.';
+        if (!inv.take('gold', shop.room)) return 'You cannot afford a room.';
+        this.screens.closeAll(); this.resume();
+        if (!this.sleep(null)) inv.add('gold', shop.room);                        // (monsters about: no sleep, money back)
+        return '';
+      } });
+      rows.push({ label: 'Ask for news', act: () => this.rumour(c.village) });
+    }
+    const q = this.quests.list.find(o => o.kind === 'fetch' && o.giver === giverKey(c));
+    if (q) {
+      const got = inv.count(q.item);
+      rows.push({ label: `Hand over ${q.n} ${itemOf(q.item).name}  (${Math.min(got, q.n)} of ${q.n})`, icon: q.item, act: () => {
+        if (got < q.n) return `That is not enough. I asked for ${q.n}.`;
+        inv.take(q.item, q.n); inv.add('gold', q.reward); this.quests.finish(q);
+        return `Just what I needed. Here are ${q.reward} gold.`;
+      } });
+    } else {
+      const offer = this.quests.fetchOffer(c);
+      if (offer) rows.push({ label: `Work: bring ${offer.n} ${itemOf(offer.item).name}  (${offer.reward} gold)`, icon: offer.item, act: () => {
+        if (!this.quests.take(offer, this.day)) return 'You have too much work already.';
+        return `${offer.text} It is in your Work tab.`;
+      } });
+    }
+    return rows;
+  }
+
+  /** The talk of the tavern: where the nearest other village is, and any work on this village's board. */
+  rumour(village) {
+    let near = null, best = Infinity;
+    const rx = Math.floor(village.cx / 192), rz = Math.floor(village.cz / 192);
+    for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) {
+      const v = (dx || dz) && this.world.generator.villages.villageInRegion(rx + dx, rz + dz);
+      const d = v ? Math.hypot(v.cx - village.cx, v.cz - village.cz) : Infinity;
+      if (d < best) { best = d; near = v; }
+    }
+    const offer = this.quests.boardOffer(village, this.day, this.world.generator);
+    const road = near ? `${near.name} lies about ${paces(village.cx, village.cz, near.cx, near.cz)} paces ${direction(village.cx, village.cz, near.cx, near.cz)} of here.` : 'They say there is no other village for days around.';
+    return `“${road}${offer ? ` And they say a ${BEAST_NAME[offer.beast]} has been seen out there. Look at the board.` : ''}”`;
+  }
+
+  /** A notice board: today's hunt for this village, to take or leave. */
+  openBoard(t) {
+    const v = this.world.generator.villages.villagesNear(t.x, t.z, 0).find(o => o.board.join() === [t.x, t.y, t.z].join());
+    if (!v) { this.hud.toast('The notices are too weathered to read', 2500); return; }
+    const offer = this.quests.boardOffer(v, this.day, this.world.generator);
+    this.state = 'board';
+    this.hud.show(false);
+    this.input.setMode('menu');
+    this.breaking = null; this.hud.setBreaking(null);
+    document.body.classList.remove('playing');
+    const close = message => { this.screens.closeAll(); this.resume(); if (message) this.hud.toast(message, 3500); };
+    this.screens.push(this.screens.makeScreen({
+      title: `The notice board of ${v.name}`,
+      subtitle: offer ? offer.text : 'Nothing new posted today. Come back tomorrow.',
+      onBack: () => close(),
+      items: [
+        ...(offer ? [{ type: 'button', label: `Take the work (${offer.reward} gold)`, disabled: this.quests.full,
+          hint: this.quests.full ? 'You have too much work already.' : '',
+          onPress: () => { this.quests.take(offer, this.day); close('Hunt taken. It is in your Work tab.'); } }] : []),
+        { type: 'button', label: 'Leave it', onPress: () => close() },
+      ],
+    }));
+  }
+
+  /** Days pass (dawn, sleep, the cells): work past its day is lost. */
+  newDay(n = 1) {
+    this.day += n;
+    for (const q of this.quests.dawn(this.day)) this.hud.toast(q.kind === 'hunt' ? `Too late: the hunt for the ${BEAST_NAME[q.beast]} is off` : `Too late: the ${JOB_TITLE[q.giverJob].toLowerCase()} of ${q.villageName} found someone else`, 4000);
+  }
+
+  /** A hunted beast is at its den when the player comes within 48 blocks (if it is not already out, or dead). */
+  updateHunts() {
+    const p = this.player;
+    for (const q of this.quests.list) {
+      if (q.kind !== 'hunt' || q.state === 'done' || Math.hypot(p.x - q.at[0], p.z - q.at[1]) > 48) continue;
+      if (this.creatures.list.some(c => c.questId === q.id) || !this.world.isAreaLoaded(q.at[0], q.at[1], 0)) continue;
+      // on the ground (not up a tree): the generated surface if it is clear, else whatever stands there now
+      const s = this.world.generator.surfaceHeight(q.at[0], q.at[1]) + 1, clear = y => this.world.getBlock(q.at[0], y, q.at[1]) === BLOCK.air && this.world.getBlock(q.at[0], y + 1, q.at[1]) === BLOCK.air;
+      const y = clear(s) ? s : groundAt(this.world, q.at[0], q.at[1]);
+      if (y == null) continue;
+      const c = this.creatures.add(q.beast, q.at[0] + 0.5, y, q.at[1] + 0.5, { questId: q.id });
+      c.health = Math.round(c.health * 1.5);
+    }
   }
 
   /** Hold use with food in hand (and room for it) for 1.6 seconds to eat it, as in Minecraft. Returns true while eating. */
@@ -535,23 +655,25 @@ class Game {
    * to black and back).
    */
   sleep(bed) {
-    this.record.bed = [bed.x, bed.y, bed.z];
+    if (bed) this.record.bed = [bed.x, bed.y, bed.z];                               // (a rented room: null, the bed stays where it was)
     const night = this.renderer.materials.uniforms.daylight.value < 0.35;
     const p = this.player;
     const danger = this.creatures.list.some(c => c.k.aggro && Math.hypot(c.x - p.x, c.y - p.y, c.z - p.z) < 10);
-    if (!night) { this.hud.toast('You can only sleep at night. You will wake here if you die.', 3500); return; }
-    if (danger) { this.hud.toast('You cannot sleep now: there are monsters nearby', 3000); return; }
+    if (!night) { this.hud.toast('You can only sleep at night. You will wake here if you die.', 3500); return false; }
+    if (danger) { this.hud.toast('You cannot sleep now: there are monsters nearby', 3000); return false; }
     const veil = document.getElementById('sleep');
     veil.classList.add('on');
     this.state = 'sleeping';
     setTimeout(() => {
+      if (this.time > 0.02) this.newDay();
       this.time = 0.02;                                                            // just after sunrise
       for (const c of this.creatures.list.slice()) if (c.k.night) this.creatures.remove(c);
       veil.classList.remove('on');
       this.state = 'playing';
-      this.hud.toast('You slept until morning. You will wake here if you die.', 3500);
+      this.hud.toast(bed ? 'You slept until morning. You will wake here if you die.' : 'You slept well and paid for breakfast too.', 3500);
       this.saveNow();
     }, 1400);
+    return true;
   }
 
   /** Back to life at the world's spawn point, with full health and food (the land there loads first). */
@@ -703,7 +825,8 @@ class Game {
     this.placeTimer = PLACE_REPEAT;
     const t = this.target;
     if (!t) return;
-    if (t.id === BLOCK.bed && s.usePressed) { this.sleep(t); return; }            // use on a bed: sleep, not place
+    if (t.id === BLOCK.bed && s.usePressed) { this.sleep(t); return; }
+    if (t.id === BLOCK.notice_board && s.usePressed) { this.openBoard(t); return; }            // use on a bed: sleep, not place
     if (this.useHeldItem(t, s)) return;
     const key = this.inventory.hotbar[this.selected], it = itemOf(key);
     if (!it || it.block == null || !this.inventory.has(key)) return;              // nothing placeable in hand

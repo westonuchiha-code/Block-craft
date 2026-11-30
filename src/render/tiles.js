@@ -408,6 +408,14 @@ export function buildTiles() {
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) t.set(x, y, r() < 0.06 ? [150, 140, 120] : [148, 116, 76].map(v => Math.round(v * (0.92 + r() * 0.12))));
     add('dirt_path', t); }
 
+  // NOTICE BOARD: a plank board in a dark frame with papers pinned to it
+  { const t = new Tile(), r = rng(91);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) t.set(x, y, x === 0 || x === 15 || y === 0 || y === 15 ? [70, 48, 28] : y % 5 === 4 ? [120, 86, 50] : [150, 110, 66]);
+    for (const [x0, y0, w, h] of [[2, 2, 5, 6], [8, 3, 5, 4], [3, 9, 4, 4], [9, 8, 4, 6]]) for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++)
+      t.set(x, y, y === y0 + 1 || (y > y0 + 1 && (x + y) % 3 === 0 && r() < 0.6) ? [90, 80, 70] : [232, 222, 196]);
+    for (const [x, y] of [[4, 2], [10, 3], [5, 9], [11, 8]]) t.set(x, y, [200, 50, 40]);       // the pins
+    add('notice_board', t); }
+
   // GLASS: pale blue with a bright frame and two diagonal glints; mostly see-through
   { const t = new Tile();
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) t.set(x, y, [200, 228, 240], 0);

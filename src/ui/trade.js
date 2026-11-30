@@ -7,10 +7,11 @@ import { PRICE, buyPrice } from '../play/trade.js';
 
 export class TradeScreen {
   /**
-   * @param {{ title: string, greeting: string, shop: object, heal?: () => string|null }} options  heal: the cleric's mending
+   * @param {{ title: string, greeting: string, shop: object, extras: { label: string, price?: number, icon?: string, act: () => string }[] }} options
+   *   extras: rows at the top of the Buy tab that are not goods: the cleric's mending, a room, work offered or handed in
    */
-  constructor(screens, inventory, tiles, { title, greeting, shop, heal, onClose }) {
-    this.screens = screens; this.inventory = inventory; this.tiles = tiles; this.shop = shop; this.heal = heal;
+  constructor(screens, inventory, tiles, { title, greeting, shop, extras = [], onClose }) {
+    this.screens = screens; this.inventory = inventory; this.tiles = tiles; this.shop = shop; this.extras = extras;
     this.close = onClose;
     this.tab = 0;                                          // 0 buy, 1 sell
     this.focus = 0;
@@ -28,7 +29,7 @@ export class TradeScreen {
 
   /** The rows of the current tab: { key, price, kind: 'buy' | 'sell' | 'heal' }. */
   get rows() {
-    if (this.tab === 0) return [...(this.shop.heal ? [{ key: 'heal', price: this.shop.heal, kind: 'heal' }] : []), ...this.shop.sell.map(key => ({ key, price: PRICE[key], kind: 'buy' }))];
+    if (this.tab === 0) return [...this.extras.map(e => ({ ...e, kind: 'extra' })), ...this.shop.sell.map(key => ({ key, price: PRICE[key], kind: 'buy' }))];
     return this.shop.buy.filter(key => this.inventory.has(key)).map(key => ({ key, price: buyPrice(key), kind: 'sell' }));
   }
 
@@ -45,7 +46,7 @@ export class TradeScreen {
   /** Buy, sell or be healed, once. */
   deal(row) {
     const inv = this.inventory, gold = inv.count('gold');
-    if (row.kind === 'heal') { this.message = this.heal?.(row.price) ?? ''; return; }
+    if (row.kind === 'extra') { this.message = row.act() ?? ''; return; }
     if (row.kind === 'buy') {
       if (gold < row.price) { this.message = 'You cannot afford that.'; return; }
       inv.take('gold', row.price); inv.add(row.key);
@@ -68,20 +69,20 @@ export class TradeScreen {
     if (!rows.length) list.innerHTML = `<div class="inv-empty">${this.tab ? 'You carry nothing they buy.' : 'Nothing for sale.'}</div>`;
     rows.forEach((r, i) => {
       const row = document.createElement('div');
-      const afford = r.kind !== 'buy' && r.kind !== 'heal' || this.inventory.count('gold') >= r.price;
+      const afford = r.kind === 'sell' || !r.price || this.inventory.count('gold') >= r.price;
       row.className = `craft-row${i === this.focus ? ' focus' : ''}${afford ? '' : ' cannot'}`;
-      const icon = itemIcon(r.kind === 'heal' ? 'bread' : r.key, this.tiles);
-      if (icon && r.kind !== 'heal') row.appendChild(icon);
+      const icon = r.kind === 'extra' ? (r.icon ? itemIcon(r.icon, this.tiles) : null) : itemIcon(r.key, this.tiles);
+      if (icon) row.appendChild(icon);
       row.insertAdjacentHTML('beforeend', `<span class="label"></span><span class="price"></span>`);
-      row.querySelector('.label').textContent = r.kind === 'heal' ? 'Mend your wounds' : itemOf(r.key).name;
-      row.querySelector('.price').textContent = `${r.price} gold`;
+      row.querySelector('.label').textContent = r.kind === 'extra' ? r.label : itemOf(r.key).name;
+      row.querySelector('.price').textContent = r.price ? `${r.price} gold` : '';
       row.addEventListener('click', () => { this.focus = i; this.nav('confirm'); });
       list.appendChild(row);
     });
     list.querySelector('.focus')?.scrollIntoView({ block: 'nearest' });
     const detail = this.el.querySelector('.inv-detail'), r = rows[this.focus];
     detail.innerHTML = '';
-    if (r && r.kind !== 'heal') {
+    if (r && r.kind !== 'extra') {
       const icon = itemIcon(r.key, this.tiles);
       if (icon) detail.appendChild(icon);
       detail.insertAdjacentHTML('beforeend', '<div class="name"></div><div class="sub"></div>');

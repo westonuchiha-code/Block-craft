@@ -107,6 +107,7 @@ define('furnace', { name: 'Furnace', textures: { top: 'furnace_top', side: 'furn
 define('bed', { name: 'Bed', render: 'box', box: [0, 0, 0, 16, 9, 16], solid: true, textures: { top: 'bed_top', side: 'bed_side', bottom: 'oak_planks' }, hardness: 1 });
 // ---- built by people (villages) ----
 define('stone_bricks', { name: 'Stone Bricks', textures: { all: 'stone_bricks' }, hardness: 3 });
+define('notice_board', { name: 'Notice Board', render: 'box', box: [0, 0, 6, 16, 16, 10], solid: true, textures: { top: 'oak_planks', side: 'notice_board', bottom: 'oak_planks' } });
 define('dirt_path', { name: 'Dirt Path', render: 'box', box: [0, 0, 0, 16, 15, 16], solid: true, textures: { top: 'dirt_path', side: 'dirt', bottom: 'dirt' }, drops: 'dirt' });
 
 // ---- farming: tilled soil (a little lower than a full block), and crops in their growth stages (see play/farming.js) ----
@@ -129,7 +130,7 @@ const BREAKING = {
   sandstone: [6, 'pickaxe', null], red_sandstone: [6, 'pickaxe', null], ice: [3, 'pickaxe', null],
   dirt: [4.5, 'shovel', null], grass: [4.5, 'shovel', null], sand: [4, 'shovel', null], red_sand: [4, 'shovel', null],
   gravel: [5, 'shovel', null], snow: [2, 'shovel', null],
-  stone_bricks: [9, 'pickaxe', 1], dirt_path: [4.5, 'shovel', null], bed: [3, 'axe', null], tilled_soil: [4.5, 'shovel', null], tilled_soil_wet: [4.5, 'shovel', null], cooking_table: [8, 'pickaxe', null], furnace: [12, 'pickaxe', 1], cactus: [2, null, null], glass: [2, null, null], glowstone: [2, null, null], tall_grass: [0, null, null], torch: [0, null, null],
+  notice_board: [6, 'axe', null], stone_bricks: [9, 'pickaxe', 1], dirt_path: [4.5, 'shovel', null], bed: [3, 'axe', null], tilled_soil: [4.5, 'shovel', null], tilled_soil_wet: [4.5, 'shovel', null], cooking_table: [8, 'pickaxe', null], furnace: [12, 'pickaxe', 1], cactus: [2, null, null], glass: [2, null, null], glowstone: [2, null, null], tall_grass: [0, null, null], torch: [0, null, null],
 };
 for (const [crop, stages] of Object.entries(CROP_STAGES)) for (let st = 0; st < stages; st++) BREAKING[`${crop}_${st}`] = [0, null, null];
 for (const w of WOODS) Object.assign(BREAKING, { [`${w}_log`]: [8, 'axe', null], [`${w}_planks`]: [6, 'axe', null], [`${w}_leaves`]: [2, 'sword', null] });

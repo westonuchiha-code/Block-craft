@@ -14,6 +14,8 @@ export const REGION = 192;
 const RADIUS = 40;                                     // how far a village's blocks can reach from its plaza
 // names (the first version's parts): a word and an ending, chosen by the region
 const NAME_A = ['Raven', 'Oak', 'Stone', 'Thorn', 'Ash', 'Elder', 'Black', 'Wolf', 'Mill', 'Brook', 'Iron', 'Fern', 'Mead', 'Hollow', 'Grey', 'Cold'];
+const TAVERN_A = ['Gilded', 'Drunken', 'Laughing', 'Black', 'Red', 'Silver', 'Sleeping', 'Dancing', 'Howling', 'Lucky', 'Rusty', 'Crooked'];
+const TAVERN_N = ['Stag', 'Griffin', 'Dragon', 'Boar', 'Lantern', 'Barrel', 'Hound', 'Rat', 'Crow', 'Maiden', 'Knight', 'Ogre'];
 const NAME_B = ['ford', 'wick', 'dale', 'stead', 'mere', 'haven', 'cross', 'field', 'hold', 'bury', 'moor', 'well', 'gate', 'ton'];
 export const JOBS = ['farmer', 'blacksmith', 'baker', 'fisher', 'villager', 'guard', 'cleric', 'librarian', 'farmer', 'villager'];
 
@@ -45,6 +47,7 @@ export function createVillages(generator, seed) {
       }
       if (v) {
         v.key = `${v.cx},${v.cz}`;
+        v.tavernName = `The ${TAVERN_A[Math.floor(hash3(rx, 81, rz, seed + 471) * 12)]} ${TAVERN_N[Math.floor(hash3(rx, 82, rz, seed + 471) * 12)]}`;
         v.name = NAME_A[Math.floor(hash3(rx, 31, rz, seed + 700) * NAME_A.length)] + NAME_B[Math.floor(hash3(rx, 32, rz, seed + 701) * NAME_B.length)];
       }
     }
@@ -188,6 +191,21 @@ export function createVillages(generator, seed) {
       }
       v.farms.push({ ...R, y });
     }
+
+    // ---- the tavern: the biggest house is the innkeeper's, two lamp posts either side of its door ----
+    if (v.houses.length) {
+      const tav = v.houses.reduce((a, h) => ((h.x1 - h.x0) * (h.z1 - h.z0) > (a.x1 - a.x0) * (a.z1 - a.z0) ? h : a));
+      tav.job = 'innkeeper';
+      v.tavern = tav;
+      const [ox, oz] = tav.outside, along = tav.door[0] === ox ? [1, 0] : [0, 1];
+      for (const s of [-1, 1]) {
+        const lx = ox + along[0] * s * 1, lz = oz + along[1] * s * 1, gy = ground(lx, lz);
+        put(lx, gy + 1, lz, style.post); put(lx, gy + 2, lz, style.post); put(lx, gy + 3, lz, BLOCK.torch);
+      }
+    }
+    // ---- the notice board, at the edge of the plaza ----
+    v.board = [cx + 5, g + 1, cz];
+    put(cx + 5, g + 1, cz, BLOCK.notice_board);
 
     // ---- dirt paths from each door to the edge of the plaza ----
     for (const h of v.houses) {

@@ -11,7 +11,7 @@ import { itemIcon } from './icons.js';
 import { wearBar } from './hud.js';
 
 const COLUMNS = 8;
-const TABS = [...KINDS, { kind: 'craft', label: 'Crafting' }];
+const TABS = [...KINDS, { kind: 'craft', label: 'Crafting' }, { kind: 'work', label: 'Work' }];
 
 export class InventoryScreen {
   /**
@@ -19,7 +19,8 @@ export class InventoryScreen {
    * @param {import('../items/inventory.js').Inventory} inventory
    * @param {{ tiles: Map, selected: number, onClose: () => void }} options
    */
-  constructor(screens, inventory, { tiles, selected, onClose, stations = new Set() }) {
+  constructor(screens, inventory, { tiles, selected, onClose, stations = new Set(), work = () => [] }) {
+    this.work = work;                             // the jobs taken: [{ title, goal, left }] (the Work tab)
     this.stations = stations;                     // workstation blocks within reach (cooking needs a cooking table)
     this.screens = screens;
     this.inventory = inventory;
@@ -41,7 +42,7 @@ export class InventoryScreen {
   }
 
   get crafting() { return TABS[this.tab].kind === 'craft'; }
-  get items() { return this.crafting ? [] : this.inventory.list(TABS[this.tab].kind); }
+  get items() { return this.crafting || TABS[this.tab].kind === 'work' ? [] : this.inventory.list(TABS[this.tab].kind); }
 
   /** The recipes in list order: those that can be made now first, then the rest, each in the order they are defined. */
   get recipes() {
@@ -90,6 +91,7 @@ export class InventoryScreen {
     const tabs = this.el.querySelector('.tabs');
     tabs.innerHTML = TABS.map((k, i) => `<span class="${i === this.tab ? 'on' : ''}">${k.label}</span>`).join('');
     if (this.crafting) { this.renderCrafting(); this.renderHotbar(); return; }
+    if (TABS[this.tab].kind === 'work') { this.renderWork(); this.renderHotbar(); return; }
     this.focus = Math.min(this.focus, Math.max(0, items.length - 1));
 
     const grid = this.el.querySelector('.inv-grid');
@@ -124,6 +126,23 @@ export class InventoryScreen {
     if (TABS[this.tab].kind === 'armour') this.renderWorn(detail);
 
     this.renderHotbar();
+  }
+
+  /** The Work tab: every job taken, what to do, and how many days are left. */
+  renderWork() {
+    const grid = this.el.querySelector('.inv-grid');
+    grid.className = 'inv-grid craft-list';
+    const jobs = this.work();
+    grid.innerHTML = jobs.length ? '' : '<div class="inv-empty">No work taken. Look at a village notice board, or ask a shopkeeper.</div>';
+    for (const j of jobs) {
+      const row = document.createElement('div');
+      row.className = 'work-row';
+      row.innerHTML = '<div class="label"></div><div class="sub"></div>';
+      row.querySelector('.label').textContent = j.title;
+      row.querySelector('.sub').textContent = `${j.goal}  ·  ${j.left}`;
+      grid.appendChild(row);
+    }
+    this.el.querySelector('.inv-detail').innerHTML = '';
   }
 
   /** What is being worn (on the Armour tab): the four slots and the total protection. */
@@ -202,6 +221,7 @@ export class InventoryScreen {
 
   /** The button prompts along the bottom, for whichever device is in use. */
   prompts(input) {
+    if (TABS[this.tab].kind === 'work') return [[input.label('tabs'), 'Tabs'], [input.label('back'), 'Close']];
     if (this.crafting) return [[input.label('confirm'), 'Make'], [input.label('tabs'), 'Tabs'], [input.label('back'), 'Close']];
     if (this.assigning) return [[`${input.label('left')} ${input.label('right')}`, 'Choose a slot'], [input.label('confirm'), 'Put it here'], [input.label('back'), 'Cancel']];
     return [[input.label('confirm'), TABS[this.tab].kind === 'armour' ? 'Wear' : 'Put on hotbar'], [input.label('tabs'), 'Tabs'], [input.label('back'), 'Close']];

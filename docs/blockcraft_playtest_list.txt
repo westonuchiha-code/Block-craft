@@ -7,6 +7,10 @@ This is the new game, phase 1 of the overhaul. It is only the foundation: a worl
 [ ] Day, sunset and night: night is meant to be dark but playable. Right?
 [ ] THE LAW (new): hit a villager where others can see (40 gold on your head), try to trade, wait for the guard: pay, the cells,
     or resist. Too harsh? Too soft?
+[ ] TAVERNS AND WORK (new): find the biggest house in a village (lamp posts by the door) and talk to the innkeeper: food,
+    news of the next village, a room at night. Use the notice board by the plaza: take the hunt, find the den (the Work tab in
+    the inventory says which way), kill the beast, tell a guard. Take a shopkeeper's Work row and bring the goods. Is the pay
+    right? Are 5 days enough?
 [ ] VILLAGES (new): find a village (seed 12345: about 180 blocks north-east of the start, at 106, -146). Walk round, look in the
     houses, talk to villagers (LT): buy and sell for gold. Do the houses look right? The villagers? Prices fair?
 [ ] FARMING (new): make a wooden hoe, till grass near water, plant wheat seeds (from tall grass). Wait ~15 minutes of play. Carry

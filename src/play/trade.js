@@ -33,11 +33,12 @@ export const SHOPS = {
   cleric:     { title: 'Temple offerings', sell: ['torch', 'bread'], buy: ['bone', 'string'], heal: 10 },
   librarian:  { title: "Scholar's wares", sell: ['glass', 'torch', 'stone_bricks', 'bed'], buy: ['bone', 'string', 'glass'] },
   villager:   { title: 'Odds and ends', sell: ['stick', 'oak_planks', 'bed', 'torch'], buy: ['string', 'leather', 'bed'] },
+  innkeeper:  { title: "The tavern's board", sell: ['fish_stew', 'roast_venison', 'grilled_cod', 'bread', 'vegetable_soup'], buy: [...CROPS, 'raw_venison', 'raw_boar', ...RAW_FISH, 'flour'], room: 10 },
   guard:      null,
 };
 for (const s of Object.values(SHOPS)) if (s) for (const k of [...s.sell, ...s.buy]) if (!ITEMS[k] || !PRICE[k]) throw new Error(`shop item without a price: ${k}`);
 
-export const JOB_TITLE = { farmer: 'Farmer', baker: 'Baker', blacksmith: 'Smith', fisher: 'Fisher', cleric: 'Cleric', librarian: 'Scholar', guard: 'Guard', villager: 'Villager' };
+export const JOB_TITLE = { innkeeper: 'Innkeeper', farmer: 'Farmer', baker: 'Baker', blacksmith: 'Smith', fisher: 'Fisher', cleric: 'Cleric', librarian: 'Scholar', guard: 'Guard', villager: 'Villager' };
 
 /** What villagers say (the first version's lines). */
 export const GREET = {
@@ -48,6 +49,7 @@ export const GREET = {
   farmer: ['Good soil this year.', 'The crows have been at my seeds again.'],
   librarian: ['Knowledge is the sharpest weapon.', 'Mind the books. They are older than you.'],
   fisher: ['The water\'s calm today.', 'I trade in whatever the hunt brings in.'],
+  innkeeper: ['Sit anywhere. The stew is hot.', 'A bed, a bowl, or the talk of the road? I sell all three.', 'Mind your head on the beam.', 'There is always room for one more by the fire.'],
   villager: ['Fine day, isn\'t it?', 'Welcome, stranger.', 'Not many travellers come through here.'],
 };
 

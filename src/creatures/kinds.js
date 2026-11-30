@@ -137,5 +137,6 @@ export const VILLAGER_CLOTHES = {
   cleric:     { robe: [150, 40, 40], trim: [230, 200, 90], legs: [110, 30, 30], hair: [200, 200, 200] },
   librarian:  { robe: [96, 60, 140], trim: [230, 220, 200], legs: [70, 50, 100], hair: [60, 40, 30] },
   guard:      { robe: [176, 178, 186], trim: [120, 40, 40], legs: [130, 132, 140], hair: [70, 50, 30] },
+  innkeeper:  { robe: [150, 90, 50], trim: [236, 230, 214], legs: [80, 60, 40], hair: [60, 40, 30] },
   villager:   { robe: [120, 140, 90], trim: [160, 120, 70], legs: [90, 80, 60], hair: [130, 90, 50] },
 };

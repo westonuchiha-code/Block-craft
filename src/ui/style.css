@@ -178,3 +178,8 @@ canvas#view { position: fixed; inset: 0; width: 100vw; height: 100vh; display: b
 .screen.trade .greeting { font-style: italic; color: var(--muted); margin: -0.2em 0 0.8em; min-height: 1.2em; }
 .screen.trade .tabs .gold-count { margin-left: 1.5em; color: var(--accent); border: none; }
 .craft-row .price { margin-left: auto; color: var(--accent); font-weight: 700; }
+
+/* the Work tab */
+.work-row { padding: 0.4em 0.6em; border-bottom: 0.06em solid rgba(255,255,255,0.1); flex: none; }
+.work-row .label { font-weight: 700; }
+.work-row .sub { color: var(--muted); font-size: 0.8em; margin-top: 0.15em; }

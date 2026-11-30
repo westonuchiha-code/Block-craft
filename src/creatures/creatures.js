@@ -179,7 +179,7 @@ export class Creatures {
         continue;
       }
       // night creatures under the open sky leave once the sun is up (out of sight, or after a while anyway)
-      if (c.k.night && daylight > 0.5 && (world.lighting.get(Math.floor(c.x), Math.floor(c.y + 0.5), Math.floor(c.z)) >> 4) >= 12) {
+      if (c.k.night && !c.questId && daylight > 0.5 && (world.lighting.get(Math.floor(c.x), Math.floor(c.y + 0.5), Math.floor(c.z)) >> 4) >= 12) {
         c.dayTime += dt;
         if ((c.dayTime > 15 && far > 18) || c.dayTime > 40) { this.remove(c); continue; }
       }
@@ -454,7 +454,7 @@ export class Creatures {
 }
 
 /** The height a creature would stand at in this column (one above the highest solid block near the surface), or null. */
-function groundAt(world, x, z) {
+export function groundAt(world, x, z) {
   for (let y = 150; y > 2; y--) {
     const id = world.getBlock(x, y, z);
     if (id === BLOCK.water) return null;

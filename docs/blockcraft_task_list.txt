@@ -1132,3 +1132,21 @@ DONE  THE LAW AND GUARDS (rebuild), Daggerfall's law as the first version had it
         (60 more on your head, and every guard nearby fights you). Talking to a guard while wanted is giving yourself up.
       - Bounties are saved with the world. Provinces (word of violent crimes reaching every village in one) come with provinces.
       Test: tests2/law.py. All 18 rebuild tests pass.
+DONE  TAVERNS, NOTICE BOARDS AND WORK (rebuild), as in the first version:
+      - TAVERNS: every village's biggest house is its tavern, with a name ("The Gilded Stag", "The Drunken Griffin"...), lamp posts by the door, and an
+        INNKEEPER. The innkeeper sells hot food (fish stew, roast venison, grilled cod, bread, soup) and buys crops, meat and fish;
+        rents A ROOM FOR THE NIGHT (10 gold: sleep to dawn; your bed stays where it was; only after dark, money back if monsters
+        are about); and has NEWS: where the nearest other village is ("Stonehaven lies about 180 paces north of here") and whether
+        the board has work.
+      - NOTICE BOARDS: a new block at the edge of each plaza. Use it: today's hunt (a new one each day). A bear, giant spider,
+        zombie or skeleton has made its den 120-300 paces off, always on dry land; kill it within 5 days and report to any guard of
+        that village (90-135 gold). Come within 48 blocks of the den and the beast is there, half again as tough; it does not leave
+        by day.
+      - WORK FROM SHOPKEEPERS: each shop has a Work row ("bring 10 Wheat, 35 gold"; the smith wants coal, the fisher cod, the
+        innkeeper potatoes...); once taken, the row becomes "Hand over 10 Wheat (7 of 10)".
+      - DAYS: a day counter (dawn, sleeping, and days in the cells all count). Work not done in time is lost ("Too late"). At most 5
+        jobs at once.
+      - The inventory has a WORK TAB: each job, what to do (with the den's direction and distance from where you stand), and the
+        days left. Work and the day are saved with the world.
+      Test: tests2/quests.py. Pictures: proof/rebuild_notice_board.png, proof/rebuild_work_tab.png, proof/rebuild_tavern.png.
+      Next for villages: roads and signposts between villages, then the extra crops.

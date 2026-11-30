@@ -11,7 +11,7 @@ import { itemIcon } from './icons.js';
 import { wearBar } from './hud.js';
 
 const COLUMNS = 8;
-const TABS = [...KINDS, { kind: 'craft', label: 'Crafting' }, { kind: 'work', label: 'Work' }];
+const TABS = [...KINDS, { kind: 'work', label: 'Work' }, { kind: 'craft', label: 'Crafting' }];   // (Crafting last: LB from the first tab reaches it)
 
 export class InventoryScreen {
   /**

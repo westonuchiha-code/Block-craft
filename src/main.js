@@ -18,6 +18,7 @@ import { FishGameView } from './ui/fishgame.js';
 import { Fishing } from './play/fishing.js';
 import { Vitals, AIR_SECONDS, MAX_FOOD } from './play/vitals.js';
 import { Sacks } from './play/sacks.js';
+import { Farming } from './play/farming.js';
 import { Creatures } from './creatures/creatures.js';
 import { useFog } from './creatures/models.js';
 import * as THREE from 'three';
@@ -231,6 +232,7 @@ class Game {
     this.vitals = new Vitals(record.vitals);
     this.vitals.onHurt = () => this.hud.flashHurt();
     this.sacks.load(record.sacks);
+    this.farming = new Farming(record.farming);
     this.creatures.clear();
     this.sinceSave = 0;
     this.screens.closeAll();
@@ -253,6 +255,7 @@ class Game {
       inventory: this.inventory.toJSON(),
       vitals: this.vitals.toJSON(),
       sacks: this.sacks.toJSON(),
+      farming: this.farming.toJSON(),
       player: p ? { x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, flying: p.flying } : null,
     });
     const chunks = [...w.unsaved].map(key => [key, packChunk(w.changes.get(key))]);
@@ -348,6 +351,7 @@ class Game {
     const p = this.player, d = p.lookDirection();
     this.target = raycast(this.world, p.x, p.eyeY, p.z, d.x, d.y, d.z, REACH);
     this.updateCreatures(dt);
+    this.farming.update(dt, this.world);
     if (this.updateFishing(dt, s)) return;
     if (this.updateEating(dt, s)) return;
     if (this.updateAttacking(dt, s)) return;
@@ -412,6 +416,13 @@ class Game {
   /** Hold use with food in hand (and room for it) for 1.6 seconds to eat it, as in Minecraft. Returns true while eating. */
   updateEating(dt, s) {
     const key = this.inventory.hotbar[this.selected], it = itemOf(key);
+    // a carrot, potato or onion aimed at tilled soil is planted instead of eaten
+    const t = this.target;
+    if (it?.plants && s.use && t && (t.id === BLOCK.tilled_soil || t.id === BLOCK.tilled_soil_wet)) {
+      if (s.usePressed && this.inventory.has(key) && this.farming.plant(this.world, it.plants, t.x, t.y, t.z)) this.inventory.take(key);
+      this.eating = 0;
+      return true;
+    }
     if (!s.use || !it?.food || !this.inventory.has(key) || this.vitals.food >= MAX_FOOD) { this.eating = 0; return false; }
     const before = this.eating;
     this.eating += dt;
@@ -551,12 +562,57 @@ class Game {
   /** The block definition for a key (for tests and the console). */
   blockByKey(key) { return BLOCKS[BLOCK[key]]; }
 
+  /**
+   * Use what is in hand on the block pointed at, when it does something other than being placed: a hoe tills, seeds plant,
+   * a bucket scoops or pours water. Returns true if something happened (or was tried), so nothing is placed.
+   */
+  useHeldItem(t, s) {
+    const key = this.inventory.hotbar[this.selected], it = itemOf(key), w = this.world;
+    if (!it || !this.inventory.has(key)) return false;
+    if (it.tool?.type === 'hoe') {
+      if (!s.usePressed) return true;
+      const y = t.id === BLOCK.tall_grass ? t.y - 1 : t.y;                  // aiming at the grass tuft: till the ground under it
+      if (this.farming.till(w, t.x, y, t.z) && this.inventory.wearOut(key)) this.hud.toast(`Your ${it.name} broke`, 2500);
+      return true;
+    }
+    if (it.plants && it.kind !== 'food') {                                   // seeds (vegetables plant from updateEating)
+      if (s.usePressed && this.farming.plant(w, it.plants, t.x, t.y, t.z)) this.inventory.take(key);
+      return true;
+    }
+    if (it.bucket) { if (s.usePressed) this.useBucket(key, it); return true; }
+    return false;
+  }
+
+  /** An empty bucket scoops water (the source stays: it is a big lake); a full one waters tilled soil or pours out a water block. */
+  useBucket(key, it) {
+    const p = this.player, d = p.lookDirection(), w = this.world;
+    const swap = to => {
+      this.inventory.take(key);
+      this.inventory.add(to);
+      if (!this.inventory.has(key)) this.inventory.assign(this.selected, to);
+    };
+    if (it.bucket === 'empty') {
+      const hit = raycast(w, p.x, p.eyeY, p.z, d.x, d.y, d.z, REACH, true);
+      if (hit?.id === BLOCK.water) swap('water_bucket');
+      return;
+    }
+    const t = this.target;
+    if (!t) return;
+    if (t.id === BLOCK.tilled_soil || t.id === BLOCK.tilled_soil_wet) { this.farming.water(w, t.x, t.y, t.z); swap('wood_bucket'); return; }
+    const x = t.x + t.nx, y = t.y + t.ny, z = t.z + t.nz;
+    if (w.getBlock(x, y, z) === BLOCK.air && !this.player.overlaps(x, y, z)) { w.setBlock(x, y, z, BLOCK.water); swap('wood_bucket'); }
+  }
+
   /** Break a block: it goes, and (if harvested) what it drops goes into the inventory. */
   breakBlock(x, y, z, harvest = true) {
     const b = BLOCKS[this.world.getBlock(x, y, z)];
     this.world.setBlock(x, y, z, BLOCK.air);
     this.vitals.exhaust(0.005);
-    if (harvest && b.drops && Math.random() < b.dropChance) this.inventory.add(b.drops);
+    if (!harvest) return;
+    if (b.crop) { for (const [key, n] of this.farming.harvest(b)) this.inventory.add(key, n); return; }
+    if (b.drops && Math.random() < b.dropChance) this.inventory.add(b.drops);
+    for (const [key, chance] of b.extraDrops ?? []) if (Math.random() < chance) this.inventory.add(key);
+    if (this.world.getBlock(x, y + 1, z) !== BLOCK.air && BLOCKS[this.world.getBlock(x, y + 1, z)].crop) this.breakBlock(x, y + 1, z);   // a crop on this soil goes too
   }
 
   /** Press (or hold) use to place the selected block against the face being pointed at. */
@@ -568,6 +624,7 @@ class Game {
     const t = this.target;
     if (!t) return;
     if (t.id === BLOCK.bed && s.usePressed) { this.sleep(t); return; }            // use on a bed: sleep, not place
+    if (this.useHeldItem(t, s)) return;
     const key = this.inventory.hotbar[this.selected], it = itemOf(key);
     if (!it || it.block == null || !this.inventory.has(key)) return;              // nothing placeable in hand
     const x = t.x + t.nx, y = t.y + t.ny, z = t.z + t.nz, id = it.block;

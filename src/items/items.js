@@ -60,6 +60,9 @@ for (const [material, m] of Object.entries(ARMOUR_MATERIALS)) ARMOUR_SLOTS.forEa
   item(`${material}_${slot}`, { name: m.names[i], kind: 'armour', icon: `item_armour_${material}_${slot}`,
     armour: { slot: i, points: m.points[i], durability: Math.round(m.durability * SLOT_DURABILITY[i]) } }));
 
+// buckets: an empty one scoops water; a full one pours it out (or waters a 3 x 3 patch of tilled soil); soups use the water
+item('wood_bucket',  { name: 'Wood Bucket', kind: 'tool', icon: 'item_wood_bucket', bucket: 'empty' });
+item('water_bucket', { name: 'Water Bucket', kind: 'tool', icon: 'item_water_bucket', bucket: 'water' });
 item('fishing_rod', { name: 'Fishing Rod', kind: 'tool', icon: 'item_fishing_rod', tool: { type: 'fishing_rod', durability: 64 } });
 
 // ---- food ----
@@ -68,6 +71,20 @@ for (const f of FISH) item(`raw_${f.key}`, { name: `Raw ${f.name}`, kind: 'food'
 // cooked at the cooking table: a dish fills what its ingredients would, cooked (a grilled fish 5, as in the first version)
 for (const f of FISH) item(`grilled_${f.key}`, { name: `Grilled ${f.name}`, kind: 'food', icon: `item_grilled_${f.key}`, food: 5 });
 item('fish_skewer', { name: 'Fish Skewer', kind: 'food', icon: 'item_fish_skewer', food: 12 });
+// farming: seeds and vegetables plant crops (vegetables are their own seed, and can be eaten raw); wheat is ground into flour
+item('wheat_seeds', { name: 'Wheat Seeds', icon: 'item_seeds', plants: 'wheat' });
+item('wheat',       { name: 'Wheat', icon: 'item_wheat' });
+item('flour',       { name: 'Flour', icon: 'item_flour' });
+item('carrot', { name: 'Carrot', kind: 'food', icon: 'item_carrot', food: 2, plants: 'carrot' });
+item('potato', { name: 'Potato', kind: 'food', icon: 'item_potato', food: 4, plants: 'potato' });
+item('onion',  { name: 'Onion', kind: 'food', icon: 'item_onion', food: 2, plants: 'onion' });
+// dishes (each fills what its ingredients would, cooked)
+item('bread',          { name: 'Bread', kind: 'food', icon: 'item_bread', food: 6 });
+item('baked_potato',   { name: 'Baked Potato', kind: 'food', icon: 'item_baked_potato', food: 5 });
+item('vegetable_soup', { name: 'Vegetable Soup', kind: 'food', icon: 'item_vegetable_soup', food: 8 });
+item('fish_stew',      { name: 'Fish Stew', kind: 'food', icon: 'item_fish_stew', food: 11 });
+item('fish_pie',       { name: 'Fish Pie', kind: 'food', icon: 'item_fish_pie', food: 15 });
+
 // meat from hunting (raw barely helps; roasted at the cooking table it is a proper meal)
 for (const [key, name, raw, cooked] of [['venison', 'Venison', 3, 7], ['rabbit', 'Rabbit', 2, 5], ['boar', 'Boar', 3, 8]]) {
   item(`raw_${key}`, { name: `Raw ${name}`, kind: 'food', icon: 'item_raw_meat', food: raw });

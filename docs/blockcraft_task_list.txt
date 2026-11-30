@@ -1084,3 +1084,19 @@ DONE  FURNACE, METAL TOOLS, ARMOUR, BEDS (rebuild), the first version's numbers:
         (night creatures gone). Refused by day ("you can only sleep at night") or with monsters near.
       - Hotbar: armour, like materials, no longer goes onto the hotbar by itself.
       Test: tests2/armourbeds.py. All 15 rebuild tests pass. Picture: proof/rebuild_armour_beds.png.
+DONE  FARMING (rebuild), the first version's rules:
+      - HOE (LT on grass or dirt): tilled soil, a little lower than a full block. Wet (darker) if water is within 4 blocks (beside
+        it or one lower), dry otherwise; a WATER BUCKET poured on soil wets a 3 x 3 patch. Crops grow only on wet soil, and only
+        while their land is loaded.
+      - CROPS: wheat (8 stages, 15-18 min), carrot, potato (10-12 min), onion (11-13 min), 4 stages each. Plant with LT: wheat
+        seeds; a carrot, potato or onion aimed at tilled soil is planted (aimed elsewhere it is eaten). Ripe: wheat 1 + 0-3 seeds;
+        vegetables 1-3. Unripe: the seed back. Breaking the soil takes the crop too. Growing crops are saved with the world.
+      - SEEDS: tall grass gives wheat seeds 1 in 8 (the first version's chance), and very rarely a wild carrot, potato or onion
+        (until villages and shops come). Plant fibre as before.
+      - BUCKETS: a wood bucket (3 planks) scoops water (the source stays: no flowing water yet); a full one pours a water block or
+        waters soil.
+      - KITCHEN: flour (2 wheat, by hand); at the cooking table: bread (2 flour, fills 6), baked potato (5), vegetable soup (carrot,
+        potato, onion, water: 8), FISH STEW (raw fish, potato, onion, water: 11), FISH PIE (raw fish, flour, potato: 15). Soups give
+        the empty bucket back. Raw: carrot 2, potato 4, onion 2.
+      Not yet: tomatoes, peppers, corn, grapes, pumpkins, melons, sugarcane (they came from villages and shops in the first version).
+      Test: tests2/farming.py. All 16 rebuild tests pass. Picture: proof/rebuild_farming.png (every crop in every stage; the Food tab).

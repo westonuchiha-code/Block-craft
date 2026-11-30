@@ -16,7 +16,7 @@ export const GROUPS = {
 
 const TOOLS = [['pickaxe', 3, 2], ['axe', 3, 2], ['shovel', 1, 2], ['sword', 2, 1], ['hoe', 2, 2]];   // head material, sticks
 
-/** { out: [itemKey, count], ing: { itemKey or group: count }, station?: block key } */
+/** { out: [itemKey, count], ing: { itemKey or group: count }, station?: block key, returns?: [itemKey, count] (given back: the empty bucket) } */
 export const RECIPES = [
   ...WOODS.map(w => ({ out: [`${w}_planks`, 4], ing: { [`${w}_log`]: 1 } })),
   { out: ['stick', 4], ing: { any_planks: 2 } },
@@ -30,6 +30,13 @@ export const RECIPES = [
   ...Object.entries(ARMOUR_MATERIALS).flatMap(([material, m]) => ARMOUR_SLOTS.map((slot, i) => ({ out: [`${material}_${slot}`, 1], ing: { [m.made]: [5, 8, 7, 4][i] } }))),
   { out: ['furnace', 1], ing: { cobblestone: 8 } },
   { out: ['bed', 1], ing: { any_planks: 3, plant_fibre: 3 } },                      // a straw mattress on a wooden frame
+  { out: ['wood_bucket', 1], ing: { any_planks: 3 } },
+  { out: ['flour', 1], ing: { wheat: 2 } },                                          // ground by hand
+  { out: ['bread', 1], ing: { flour: 2 }, station: 'cooking_table' },
+  { out: ['baked_potato', 1], ing: { potato: 1 }, station: 'cooking_table' },
+  { out: ['vegetable_soup', 1], ing: { carrot: 1, potato: 1, onion: 1, water_bucket: 1 }, station: 'cooking_table', returns: ['wood_bucket', 1] },
+  { out: ['fish_stew', 1], ing: { any_raw_fish: 1, potato: 1, onion: 1, water_bucket: 1 }, station: 'cooking_table', returns: ['wood_bucket', 1] },
+  { out: ['fish_pie', 1], ing: { any_raw_fish: 1, flour: 1, potato: 1 }, station: 'cooking_table' },
   // at the furnace: coal (or two planks) is the fuel (the first version's recipes)
   { out: ['iron_ingot', 1], ing: { iron_ore: 1, coal: 1 }, station: 'furnace' },
   { out: ['mithril_ingot', 1], ing: { mithril_ore: 1, coal: 2 }, station: 'furnace' },
@@ -73,5 +80,6 @@ export function make(inventory, recipe, stations = new Set()) {
     for (const k of GROUPS[key]?.items ?? [key]) { const t = Math.min(left, inventory.count(k)); if (t) { inventory.take(k, t); left -= t; } }
   }
   inventory.add(recipe.out[0], recipe.out[1]);
+  if (recipe.returns) inventory.add(recipe.returns[0], recipe.returns[1]);
   return true;
 }

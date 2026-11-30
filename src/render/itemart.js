@@ -187,6 +187,50 @@ export function buildItemTiles(add) {
     add(`item_armour_${material}_${slot}`, t);
   }
 
+  // ---- farming and kitchen ----
+  const paint = (rows, pal, name) => { const t = blank(); rows.forEach((row, y) => [...row].forEach((ch, x) => { if (pal[ch]) t.set(x, y, pal[ch]); })); add(name, t); };
+  // seeds: a little pile of grain-shaped seeds (from the first version)
+  { const t = blank();
+    for (const [x, y] of [[4, 9], [8, 7], [11, 10], [6, 12], [9, 11], [5, 6], [11, 6], [7, 9]]) {
+      t.set(x, y, [208, 190, 100]); t.set(x + 1, y, [168, 150, 70]); t.set(x + 1, y + 1, [168, 150, 70]); t.set(x, y + 1, [104, 90, 40]); t.set(x + 1, y + 2, [104, 90, 40]);
+    }
+    add('item_seeds', t); }
+  // wheat: a small sheaf of three stalks, tied low (from the first version)
+  { const t = blank();
+    for (let k = 0; k < 3; k++) { const x0 = 4 + k * 3;
+      for (let y = 7; y <= 14; y++) t.set(x0, y, [170, 140, 60]);
+      for (let j = 0; j < 4; j++) { t.set(x0 - 1, 2 + j * 2, j % 2 ? [184, 148, 56] : [222, 186, 84]); t.set(x0 + 1, 3 + j * 2, j % 2 ? [222, 186, 84] : [184, 148, 56]); t.set(x0, 1 + j * 2, [222, 186, 84]); }
+    }
+    for (let x = 3; x <= 11; x++) t.set(x, 12, [142, 108, 38]);
+    add('item_wheat', t); }
+  // flour: a tied burlap sack with flour heaped at its mouth (from the first version)
+  { const t = blank(), bur = [176, 140, 92], bd = [128, 98, 60], bl = [206, 172, 120], fl = [240, 236, 224], fd = [212, 206, 190];
+    for (let x = 5; x <= 10; x++) { t.set(x, 3, fl); t.set(x, 4, x % 2 ? fl : fd); }
+    for (let x = 4; x <= 11; x++) t.set(x, 5, bd);
+    for (let x = 5; x <= 10; x++) t.set(x, 6, [96, 66, 38]);
+    for (let y = 7; y <= 14; y++) { const x0 = y < 9 ? 3 : y < 12 ? 2 : 3, x1 = 15 - x0; for (let x = x0; x <= x1; x++) t.set(x, y, x === x0 ? bl : x === x1 ? bd : ((x + y) % 4 === 0 ? bd : bur)); }
+    for (let x = 4; x <= 11; x++) t.set(x, 15, bd);
+    add('item_flour', t); }
+  paint(['................', '.........g.g....', '........ggg.....', '.........g......', '........OO......', '.......OOOO.....', '......OOOOO.....', '......OOOOd.....', '.....OOOOd......', '.....OOOd.......', '....OOOd........', '....OOd.........', '...OOd..........', '...Od...........', '..Od............', '................'], { g: [90, 170, 60], O: [236, 132, 40], d: [190, 96, 30] }, 'item_carrot');
+  paint(['................', '................', '................', '.....bbbbb......', '....bPPPPPb.....', '...bPPPPPPPb....', '...bPPdPPPPb....', '..bPPPPPPdPPb...', '..bPPPPPPPPPb...', '..bPPdPPPPPPb...', '...bPPPPPdPb....', '....bPPPPPb.....', '.....bbbbb......', '................', '................', '................'], { b: [130, 100, 60], P: [200, 166, 108], d: [150, 120, 70] }, 'item_potato');
+  paint(['................', '.......g........', '.......g........', '......ggg.......', '.......w........', '......wWw.......', '.....wWWWw......', '....wWWWWWw.....', '....wWWWWWw.....', '....wWWWWWw.....', '.....wWWWw......', '......www.......', '.......r........', '................', '................', '................'], { g: [100, 160, 70], w: [190, 170, 130], W: [226, 210, 180], r: [150, 130, 100] }, 'item_onion');
+  paint(['................', '................', '................', '................', '.....cccccc.....', '...ccCCCCCCcc...', '..cCCCCCCCCCCc..', '..cCCcCCcCCcCc..', '..cCCCCCCCCCCc..', '..ccccccccccccc.', '...ddddddddddd..', '................', '................', '................', '................', '................'], { c: [176, 112, 50], C: [214, 156, 80], d: [130, 80, 36] }, 'item_bread');
+  paint(['................', '................', '................', '.....bbbbb......', '....bPPPPPb.....', '...bPPPYPPPb....', '...bPPYYYPPb....', '..bPPPPYPPPPb...', '..bPPPPPPPPPb...', '..bPPPPPPPPPb...', '...bPPPPPPPb....', '....bbbbbbb.....', '................', '................', '................', '................'], { b: [100, 70, 40], P: [170, 120, 66], Y: [250, 230, 140] }, 'item_baked_potato');
+  const bowl = (soup, bits, name) => paint(['................', '................', '................', '................', '................', '..wwwwwwwwwwww..', '.wSSSSSSSSSSSSw.', '.wSSbSSSSbSSSSw.', '..wSSSSbSSSSSw..', '..wwSSSSSSSSww..', '...wwwwwwwwww...', '....wwwwwwww....', '.....wwwwww.....', '................', '................', '................'], { w: [150, 104, 60], S: soup, b: bits }, name);
+  bowl([200, 150, 60], [236, 132, 40], 'item_vegetable_soup');
+  bowl([214, 196, 160], [230, 140, 110], 'item_fish_stew');
+  paint(['................', '................', '................', '................', '....cccccccc....', '...cCCCCCCCCc...', '..cCCxCCCCxCCc..', '..cCCCCCCCCCCc..', '..cCCCCxCCCCCc..', '.ccccccccccccc..', '.dddddddddddd...', '..dddddddddd....', '................', '................', '................', '................'], { c: [190, 130, 60], C: [226, 176, 96], x: [150, 90, 40], d: [140, 96, 50] }, 'item_fish_pie');
+  // buckets (from the first version): a staved wooden pail; the full one shows water at its rim
+  for (const [name, fluid] of [['item_wood_bucket', null], ['item_water_bucket', [60, 110, 214]]]) {
+    const t = blank(), body = [156, 116, 68], dark = [108, 78, 46], light = [196, 156, 100];
+    for (const [x, y] of [[4, 3], [5, 2], [6, 1], [7, 1], [8, 1], [9, 1], [10, 2], [11, 3]]) t.set(x, y, [84, 84, 92]);
+    for (let x = 3; x <= 12; x++) t.set(x, 4, fluid && x > 3 && x < 12 ? fluid : light);
+    for (let y = 5; y <= 13; y++) { const x0 = y > 9 ? 4 : 3, x1 = y > 9 ? 11 : 12; for (let x = x0; x <= x1; x++) t.set(x, y, x === x0 ? light : x === x1 ? dark : (y % 4 === 1 ? dark : body)); }
+    for (let x = 4; x <= 11; x++) t.set(x, 14, dark);
+    if (fluid) t.set(5, 4, [255, 255, 255]);
+    add(name, t);
+  }
+
   // a bone: a diagonal shaft with knobbly ends
   { const t = blank();
     for (let k = 0; k <= 8; k++) { t.set(4 + k, 11 - k, [226, 220, 200]); t.set(5 + k, 11 - k, [196, 190, 170]); }

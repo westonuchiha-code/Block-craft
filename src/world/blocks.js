@@ -34,6 +34,8 @@ function define(key, def) {
     solid: def.solid ?? (render === 'cube' || render === 'cutout' || render === 'glass'),
     opaque: render === 'cube',
     box: def.box ?? null,
+    crop: def.crop ?? null,
+    extraDrops: def.extraDrops ?? null,              // [item key, chance] each rolled on its own when broken
     hardness: def.hardness ?? 1,
     light: def.light ?? 0,
     drops: def.drops === undefined ? key : def.drops,     // the item key given when it is broken (null: nothing)
@@ -94,7 +96,8 @@ for (const wood of WOODS) {
 }
 
 // ---- small plants ----
-define('tall_grass', { name: 'Tall Grass', render: 'cross', textures: { all: 'tall_grass' }, tint: 'grass', solid: false, hardness: 0, drops: 'plant_fibre', dropChance: 0.35 });
+define('tall_grass', { name: 'Tall Grass', render: 'cross', textures: { all: 'tall_grass' }, tint: 'grass', solid: false, hardness: 0, drops: null,
+  extraDrops: [['plant_fibre', 0.35], ['wheat_seeds', 0.125], ['carrot', 0.015], ['potato', 0.015], ['onion', 0.015]] });   // seeds 1 in 8 (the first version); wild vegetables rarely
 
 // ---- made things ----
 define('glass',     { name: 'Glass', render: 'glass', textures: { all: 'glass' }, hardness: 0.5 });
@@ -102,6 +105,13 @@ define('glowstone', { name: 'Glowstone', textures: { all: 'glowstone' }, hardnes
 define('cooking_table', { name: 'Cooking Table', textures: { top: 'cooking_table_top', side: 'cooking_table_side', bottom: 'cobblestone' }, hardness: 3 });
 define('furnace', { name: 'Furnace', textures: { top: 'furnace_top', side: 'furnace_side', bottom: 'cobblestone' }, hardness: 3, light: 0 });
 define('bed', { name: 'Bed', render: 'box', box: [0, 0, 0, 16, 9, 16], solid: true, textures: { top: 'bed_top', side: 'bed_side', bottom: 'oak_planks' }, hardness: 1 });
+// ---- farming: tilled soil (a little lower than a full block), and crops in their growth stages (see play/farming.js) ----
+define('tilled_soil',     { name: 'Tilled Soil', render: 'box', box: [0, 0, 0, 16, 15, 16], solid: true, textures: { top: 'tilled_dry', side: 'dirt', bottom: 'dirt' }, drops: 'dirt' });
+define('tilled_soil_wet', { name: 'Wet Tilled Soil', render: 'box', box: [0, 0, 0, 16, 15, 16], solid: true, textures: { top: 'tilled_wet', side: 'dirt', bottom: 'dirt' }, drops: 'dirt' });
+export const CROP_STAGES = { wheat: 8, carrot: 4, potato: 4, onion: 4 };
+for (const [crop, stages] of Object.entries(CROP_STAGES)) for (let st = 0; st < stages; st++) {
+  define(`${crop}_${st}`, { name: crop[0].toUpperCase() + crop.slice(1), render: 'cross', textures: { all: `crop_${crop}_${st}` }, solid: false, drops: null, crop: { crop, stage: st } });
+}
 define('torch',     { name: 'Torch', render: 'torch', textures: { all: 'torch' }, solid: false, hardness: 0, light: 14 });
 
 // ---- how blocks break (the first version's numbers) ----
@@ -115,8 +125,9 @@ const BREAKING = {
   sandstone: [6, 'pickaxe', null], red_sandstone: [6, 'pickaxe', null], ice: [3, 'pickaxe', null],
   dirt: [4.5, 'shovel', null], grass: [4.5, 'shovel', null], sand: [4, 'shovel', null], red_sand: [4, 'shovel', null],
   gravel: [5, 'shovel', null], snow: [2, 'shovel', null],
-  bed: [3, 'axe', null], cooking_table: [8, 'pickaxe', null], furnace: [12, 'pickaxe', 1], cactus: [2, null, null], glass: [2, null, null], glowstone: [2, null, null], tall_grass: [0, null, null], torch: [0, null, null],
+  bed: [3, 'axe', null], tilled_soil: [4.5, 'shovel', null], tilled_soil_wet: [4.5, 'shovel', null], cooking_table: [8, 'pickaxe', null], furnace: [12, 'pickaxe', 1], cactus: [2, null, null], glass: [2, null, null], glowstone: [2, null, null], tall_grass: [0, null, null], torch: [0, null, null],
 };
+for (const [crop, stages] of Object.entries(CROP_STAGES)) for (let st = 0; st < stages; st++) BREAKING[`${crop}_${st}`] = [0, null, null];
 for (const w of WOODS) Object.assign(BREAKING, { [`${w}_log`]: [8, 'axe', null], [`${w}_planks`]: [6, 'axe', null], [`${w}_leaves`]: [2, 'sword', null] });
 for (const b of BLOCKS) {
   const [hits, tool, needsTier] = BREAKING[b.key] ?? [b.hardness === Infinity ? Infinity : 6, null, null];   // bedrock and liquids: never

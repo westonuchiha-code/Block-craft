@@ -362,6 +362,40 @@ export function buildTiles() {
     }
     add('bed_side', side); }
 
+  // TILLED SOIL: dark furrows across loose earth (wet soil is darker and a little glossy)
+  for (const [name, base, dark] of [['tilled_dry', [120, 84, 54], [86, 58, 36]], ['tilled_wet', [78, 52, 34], [52, 34, 22]]]) {
+    const r = rng(name.length * 13), t = new Tile();
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const furrow = y % 4 === 0 || y % 4 === 3, k = 0.9 + r() * 0.2;
+      t.set(x, y, (furrow ? dark : base).map(v => Math.round(v * k)));
+    }
+    add(name, t);
+  }
+  // CROPS, stage by stage: thin shoots that grow taller and fuller; wheat turns gold when ripe; root crops show their tops
+  { const plant = (seed, height, leaf, extra) => {
+      const r = rng(seed), t = new Tile();
+      for (let i = 0; i < N * N; i++) t.hole(i % N, (i / N) | 0);
+      for (let k = 0; k < 6; k++) {
+        let x = 2 + k * 2 + Math.floor(r() * 2);
+        const h = Math.max(1, Math.round(height * (0.7 + r() * 0.3)));
+        for (let j = 0; j < h; j++) { t.set(Math.max(0, Math.min(15, x)), 15 - j, leaf(j / h, r)); if (r() < 0.2) x += r() < 0.5 ? -1 : 1; }
+      }
+      extra?.(t, r);
+      return t;
+    };
+    for (let st = 0; st < 8; st++) {
+      const ripe = st === 7, h = 2 + st * 1.7;
+      add(`crop_wheat_${st}`, plant(300 + st, h, (f, r) => ripe ? (f > 0.7 ? [226, 190, 90] : [200, 168, 74]) : st >= 5 ? [150 + st * 8, 160, 70] : [90, 150 + r() * 30, 60],
+        ripe ? (t, r) => { for (let k = 0; k < 6; k++) { const x = 2 + k * 2; for (let j = 0; j < 4; j++) t.set(x + (j % 2), 1 + j, [236, 204, 100]); } } : null));
+    }
+    const root = { carrot: [236, 132, 40], potato: [200, 166, 108], onion: [226, 210, 180] };
+    for (const crop of ['carrot', 'potato', 'onion']) for (let st = 0; st < 4; st++) {
+      const leaf = crop === 'onion' ? [120, 170, 90] : crop === 'potato' ? [70, 140, 60] : [80, 160, 60];
+      add(`crop_${crop}_${st}`, plant(400 + st + crop.length * 10, 2 + st * 2.5, () => leaf,
+        st === 3 ? (t) => { for (let x = 3; x < 14; x += 3) { t.set(x, 15, root[crop]); t.set(x + 1, 15, root[crop]); t.set(x, 14, root[crop]); } } : null));
+    }
+  }
+
   // GLASS: pale blue with a bright frame and two diagonal glints; mostly see-through
   { const t = new Tile();
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) t.set(x, y, [200, 228, 240], 0);

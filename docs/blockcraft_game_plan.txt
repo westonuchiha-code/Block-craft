@@ -117,7 +117,6 @@ PHASES
     mini-game when something bites (controller-friendly: keep a moving marker inside a zone, or time a button press), with harder
     fish being harder to land; raw fish as items. When COOKING is ported from the old game, add fish dishes (grilled fish, fish
     stew, fish pie and so on). The old game had only a raw and a grilled fish item and no fishing at all.
-    [done 2026-11-29: fish, rod, mini-game, grilled fish and fish skewers at the cooking table. Still to come: fish stew
-    (fish + potato + onion + water bucket) and fish pie (fish + flour + egg or potato) once farming and buckets are ported;
+    [done 2026-11-29: fish, rod, mini-game, grilled fish and fish skewers at the cooking table. Fish stew and fish pie: done 2026-11-30 with farming;
     visible swimming fish with creatures (done 2026-11-29: schools in lakes and the sea).]
  5. Retire game/blockcraft.html; point the desktop app and the launcher at the rebuild.

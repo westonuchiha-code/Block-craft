@@ -23,8 +23,8 @@ with sync_playwright() as p:
     page.evaluate("()=>{ window.hold.attack=true; }"); page.wait_for_timeout(1200); page.evaluate("()=>{ window.hold.attack=false; }")
     r = {'bounty after assault': page.evaluate(f"()=>game.law.bounty['{key}']"), 'farmer flees': page.evaluate("()=>game.creatures.list.find(c=>c.job==='farmer').state")}
     r['toast'] = page.evaluate("()=>document.getElementById('toast').textContent")
-    page.evaluate(face, 'baker'); page.evaluate("()=>{ window.hold.usePressed=true; }"); page.wait_for_timeout(1200)
-    r['baker refuses'] = page.evaluate("()=>[game.state, document.getElementById('toast').textContent.includes('wanted')]")
+    page.evaluate(face, 'blacksmith'); page.evaluate("()=>{ window.hold.usePressed=true; }"); page.wait_for_timeout(1200)
+    r['smith refuses'] = page.evaluate("()=>[game.state, document.getElementById('toast').textContent.includes('wanted')]")
     # the guard comes
     page.evaluate("()=>{ game.player.flying=false; game.inventory.add('gold', 40); }")
     r['arrested'] = until("()=>game.state==='arrest'", 60)
@@ -51,7 +51,7 @@ with sync_playwright() as p:
     page.evaluate("async ()=>{ await game.saveNow(); }")
     r['saved'] = page.evaluate(f"()=>game.record.bounty['{key}']>0")
     print(r, 'errors', errors[:3])
-    ok = (r['bounty after assault'] == 40 and r['farmer flees'] == 'flee' and 'Wanted' in r['toast'] and r['baker refuses'] == ['playing', True]
+    ok = (r['bounty after assault'] == 40 and r['farmer flees'] == 'flee' and 'Wanted' in r['toast'] and r['smith refuses'] == ['playing', True]
           and r['arrested'] and r['paid'] == [0, 0, 'playing'] and r['bounty after murder'] == 300 and '5 days' in r['jail option']
           and r['after cells'] == [0, 0.27] and r['bounty after resisting'] == 100 and r['guard fights'] and r['vandalism'] == 6 and r['saved'] and not errors)
     print('LAW OK' if ok else 'LAW FAIL')

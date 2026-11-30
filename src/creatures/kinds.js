@@ -6,6 +6,7 @@
 //              'hostile'  wanders; when the player comes within `aggro` blocks it hunts them for `memory` seconds, biting
 //                         (bite points, every `cooldown` seconds, within `reach`); climbs: it can go up walls
 //              'flyer'    like hostile, but flies freely through the air (bats)
+//              'villager' lives in a village: wanders it by day, goes home at night; talk to one (use) to trade
 //   night      only out at night or in dark places (caves), and gone from the surface by day
 //   size       [width, height] of its body box for collisions, in blocks
 //   health     hit points (a bare hand does 1, a stone sword 5)
@@ -52,6 +53,17 @@ export const KINDS = {
       ['earL', [-3, 12.5, -8], [2, 2, 1], [70, 52, 42]], ['earR', [3, 12.5, -8], [2, 2, 1], [70, 52, 42]],
       ['legFL', [-3, 2, -4.5], [3, 4, 3], [70, 54, 44]], ['legFR', [3, 2, -4.5], [3, 4, 3], [70, 54, 44]],
       ['legBL', [-3, 2, 4.5], [3, 4, 3], [70, 54, 44]], ['legBR', [3, 2, 4.5], [3, 4, 3], [70, 54, 44]],
+    ],
+  },
+  villager: {
+    name: 'Villager', behaviour: 'villager', size: [0.6, 1.9], health: Infinity, speed: 1.3, run: 3, drops: [],
+    model: [                                                                  // robe and trim coloured by job when spawned
+      ['head', [0, 28, 0], [8, 8, 8], [198, 150, 112]], ['nose', [0, 27, -4.6], [2, 3, 1.2], [176, 128, 96]],
+      ['eyeL', [-2, 29, -4.1], [1.5, 1, 0.5], [40, 50, 70]], ['eyeR', [2, 29, -4.1], [1.5, 1, 0.5], [40, 50, 70]],
+      ['hair', [0, 32.5, 0.5], [8.4, 1.5, 8.4], 'hair'],
+      ['body', [0, 18, 0], [8, 12, 4], 'robe'], ['belt', [0, 15, 0], [8.2, 1, 4.2], 'trim'],
+      ['armL', [-6, 18, 0], [4, 12, 4], 'robe'], ['armR', [6, 18, 0], [4, 12, 4], 'robe'],
+      ['legL', [-2, 6, 0], [4, 12, 4], 'legs'], ['legR', [2, 6, 0], [4, 12, 4], 'legs'],
     ],
   },
   // ---- the first version's hostile creatures (its numbers) ----
@@ -113,4 +125,16 @@ export const KINDS = {
       ['tail', [0, 0, 5], [1, 3, 3], 'fin'], ['fin', [0, 2, 0], [1, 1, 3], 'fin'],
     ],
   },
+};
+
+/** Villagers' clothes by job: robe, trim, legs (and hair). */
+export const VILLAGER_CLOTHES = {
+  farmer:     { robe: [140, 104, 60], trim: [90, 64, 36], legs: [96, 74, 48], hair: [110, 70, 40] },
+  blacksmith: { robe: [60, 56, 54], trim: [130, 90, 50], legs: [50, 46, 44], hair: [40, 30, 24] },
+  baker:      { robe: [232, 228, 218], trim: [200, 160, 110], legs: [120, 100, 80], hair: [180, 140, 90] },
+  fisher:     { robe: [60, 130, 140], trim: [220, 200, 140], legs: [70, 80, 90], hair: [90, 60, 40] },
+  cleric:     { robe: [150, 40, 40], trim: [230, 200, 90], legs: [110, 30, 30], hair: [200, 200, 200] },
+  librarian:  { robe: [96, 60, 140], trim: [230, 220, 200], legs: [70, 50, 100], hair: [60, 40, 30] },
+  guard:      { robe: [176, 178, 186], trim: [120, 40, 40], legs: [130, 132, 140], hair: [70, 50, 30] },
+  villager:   { robe: [120, 140, 90], trim: [160, 120, 70], legs: [90, 80, 60], hair: [130, 90, 50] },
 };

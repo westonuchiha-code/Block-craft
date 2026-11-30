@@ -173,3 +173,8 @@ canvas#view { position: fixed; inset: 0; width: 100vw; height: 100vh; display: b
 /* falling asleep: the view fades to black and back */
 #sleep { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 1.2s; }
 #sleep.on { opacity: 1; }
+
+/* the shop screen */
+.screen.trade .greeting { font-style: italic; color: var(--muted); margin: -0.2em 0 0.8em; min-height: 1.2em; }
+.screen.trade .tabs .gold-count { margin-left: 1.5em; color: var(--accent); border: none; }
+.craft-row .price { margin-left: auto; color: var(--accent); font-weight: 700; }

@@ -14,6 +14,8 @@ import { Input } from './input/input.js';
 import { Screens } from './ui/screens.js';
 import { Hud } from './ui/hud.js';
 import { InventoryScreen } from './ui/inventory.js';
+import { TradeScreen } from './ui/trade.js';
+import { SHOPS, GREET, JOB_TITLE } from './play/trade.js';
 import { FishGameView } from './ui/fishgame.js';
 import { Fishing } from './play/fishing.js';
 import { Vitals, AIR_SECONDS, MAX_FOOD } from './play/vitals.js';
@@ -353,6 +355,7 @@ class Game {
     this.updateCreatures(dt);
     this.farming.update(dt, this.world);
     if (this.updateFishing(dt, s)) return;
+    if (this.updateTalking(s)) return;
     if (this.updateEating(dt, s)) return;
     if (this.updateAttacking(dt, s)) return;
     this.updateBreaking(dt, s);
@@ -410,6 +413,31 @@ class Game {
       for (const [key, n] of drops) this.inventory.add(key, n);
       if (drops.length) this.hud.toast(drops.map(([key, n]) => `${n} ${itemOf(key).name}`).join(', '), 2500);
     }
+    return true;
+  }
+
+  /** Use on a villager in the crosshair (nearer than the block behind): talk, and trade with those who keep a shop. */
+  updateTalking(s) {
+    if (!s.usePressed) return false;
+    const p = this.player, d = p.lookDirection();
+    const hit = this.creatures.hitTest(new THREE.Vector3(p.x, p.eyeY, p.z), d, 4, true);
+    if (!hit || hit.creature.kind !== 'villager' || (this.target && this.target.distance < hit.distance)) return false;
+    const c = hit.creature, shop = SHOPS[c.job], lines = GREET[c.job] ?? GREET.villager;
+    const greeting = lines[Math.floor(Math.random() * lines.length)];
+    if (!shop) { this.hud.toast(`${JOB_TITLE[c.job]}: “${greeting}”`, 3500); return true; }
+    this.state = 'trading';
+    this.hud.show(false);
+    this.input.setMode('menu');
+    document.body.classList.remove('playing');
+    this.screens.push(new TradeScreen(this.screens, this.inventory, this.renderer.textures.tiles, {
+      title: `${JOB_TITLE[c.job]}  ·  ${shop.title}`, greeting: `“${greeting}”`, shop, onClose: () => this.resume(),
+      heal: price => {
+        if (this.vitals.health >= 20) return 'You are not hurt.';
+        if (!this.inventory.take('gold', price)) return 'You cannot afford the donation.';
+        this.vitals.health = 20;
+        return 'The cleric prays over you. Your wounds close.';
+      },
+    }));
     return true;
   }
 

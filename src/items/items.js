@@ -32,6 +32,7 @@ item('coal',        { name: 'Coal', icon: 'item_coal' });
 item('plant_fibre', { name: 'Plant Fibre', icon: 'item_plant_fibre' });
 item('string',      { name: 'String', icon: 'item_string' });
 item('leather',     { name: 'Leather', icon: 'item_leather' });
+item('gold',        { name: 'Gold Coins', icon: 'item_gold' });                     // money: what villagers trade in
 item('iron_ingot',       { name: 'Iron Ingot', icon: 'item_iron_ingot' });
 item('mithril_ingot',    { name: 'Mithril Ingot', icon: 'item_mithril_ingot' });
 item('adamantite_ingot', { name: 'Adamantite Ingot', icon: 'item_adamantite_ingot' });

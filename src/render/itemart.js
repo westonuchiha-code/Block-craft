@@ -231,6 +231,12 @@ export function buildItemTiles(add) {
     add(name, t);
   }
 
+  // gold coins: a little stack and two loose coins
+  { const t = blank(), coin = (cx, cy) => { for (let x = -2; x <= 2; x++) { t.set(cx + x, cy, x === -2 ? [250, 226, 120] : [236, 196, 64]); t.set(cx + x, cy + 1, [176, 132, 30]); } };
+    for (let k = 0; k < 5; k++) coin(7, 12 - k * 2);
+    coin(3, 13); coin(12, 11);
+    add('item_gold', t); }
+
   // a bone: a diagonal shaft with knobbly ends
   { const t = blank();
     for (let k = 0; k <= 8; k++) { t.set(4 + k, 11 - k, [226, 220, 200]); t.set(5 + k, 11 - k, [196, 190, 170]); }

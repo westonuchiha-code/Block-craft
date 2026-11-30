@@ -1100,3 +1100,25 @@ DONE  FARMING (rebuild), the first version's rules:
         the empty bucket back. Raw: carrot 2, potato 4, onion 2.
       Not yet: tomatoes, peppers, corn, grapes, pumpkins, melons, sugarcane (they came from villages and shops in the first version).
       Test: tests2/farming.py. All 16 rebuild tests pass. Picture: proof/rebuild_farming.png (every crop in every stage; the Food tab).
+DONE  VILLAGES, FIRST PART (rebuild), from the first version:
+      - WHERE: the world is cut into regions 192 blocks square; 70% hold a village on open, fairly level grassland (the region at
+        the world's start always tries). Seed 12345: 12 villages in the 25 regions round the start, the nearest 180 blocks away.
+        Planned from the seed and the land, and built into chunks by the workers (adds about 0-5 ms to a chunk with a village).
+      - WHAT: a plaza of stone bricks and trodden paths round a covered well, lamp posts at its corners; 5-8 houses in a ring,
+        each facing the plaza: log corners, plank walls, glass windows, a doorway, a stepped roof, a bed, a torch and the owner's
+        work station (furnace for the smith, cooking table for baker, farmer and fisher); 1-2 farm plots of wet tilled soil round a
+        water channel, growing the four crops (seeds!); dirt paths from every door to the plaza. Walls and wood by biome (sandstone
+        and palm in the desert, spruce in the highlands and frost, birch and maple in the autumn woods). No trees inside a village.
+        New blocks: stone bricks, dirt path.
+      - VILLAGERS: one per house, dressed by job (farmer, smith, baker, fisher, cleric, scholar, guard, villager). By day they
+        wander the plaza and their own street, and turn to face you; at night they walk to their door and go in. They come out
+        when you come within 96 blocks and are let go beyond 128. They cannot be hurt yet (the law and guards come later).
+      - TRADE (use / LT on a villager): the shop screen, Buy and Sell tabs (LB / RB), A buys or sells one, prices in GOLD COINS
+        (the first version's prices; a shop pays half its price). Smith: tools, iron, leather and iron armour; buys ores, ingots,
+        leather, bones. Farmer: seeds, vegetables, bread, hoes. Baker: flour, bread, dishes. Fisher: rods, buckets, fish; buys
+        fish. Cleric: mends your wounds for 10 gold. Scholar, villager: odds and ends. Guards only talk. The first version's
+        greetings. You start with no gold: sell what you gather.
+      Bugs fixed on the way: trees grew through houses and the well (now none inside a village).
+      Test: tests2/villages.py. All 17 rebuild tests pass. Pictures: proof/rebuild_village.png, proof/rebuild_villagers.png.
+      Next for villages: the law and guards (hurting villagers, bounties), taverns and notice boards, roads between villages,
+      quests, and the crops the shops sold in the first version (tomatoes, peppers, corn, grapes, pumpkins, melons).

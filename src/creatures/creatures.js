@@ -7,7 +7,7 @@
 // MAX_HOSTILE at once; on the surface they leave once the sun is up. They are tougher further from where the world began.
 // (They are not saved: wildlife comes and goes as the player travels.)
 import * as THREE from 'three';
-import { KINDS } from './kinds.js';
+import { KINDS, VILLAGER_CLOTHES } from './kinds.js';
 import { buildModel } from './models.js';
 import { BLOCK, IS_SOLID } from '../world/blocks.js';
 import { BIOMES } from '../world/biomes.js';
@@ -20,6 +20,7 @@ const LAND_SPAWN = [24, 64], LAND_KEEP = 96;
 const FISH_SPAWN = [8, 28], FISH_KEEP = 44;
 const HURT_FLASH = 0.35;
 const HOSTILE_SPAWN = [16, 40], HOSTILE_KEEP = 64, MAX_HOSTILE = 8;
+const VILLAGE_NEAR = 96, VILLAGE_KEEP = 128;               // villagers come out when the player is this near a village, and go past this
 const NIGHT_KINDS = [['spider', 1.4], ['skeleton', 1.2], ['zombie', 1.2], ['bat', 1.1]];   // and how often each comes (the first version's weights)
 
 /** How dangerous a place is, 0-5: one level for every 450 blocks from where the world began (the first version's rule). */
@@ -34,9 +35,10 @@ export class Creatures {
     this.list = [];
     this.schools = [];
     this.spawnTimer = 0;
+    this.villagesOut = new Set();          // villages whose people are out (by plaza "x,z")
   }
 
-  clear() { for (const c of this.list) this.scene.remove(c.model.group); this.list = []; this.schools = []; }
+  clear() { for (const c of this.list) this.scene.remove(c.model.group); this.list = []; this.schools = []; this.villagesOut.clear(); }
 
   count(kind) { return this.list.reduce((n, c) => n + (c.kind === kind ? 1 : 0), 0); }
 
@@ -81,6 +83,7 @@ export class Creatures {
       }
     }
     this.trySpawnHostile(world, player, daylight);
+    this.trySpawnVillagers(world, player);
     // fish, in schools
     if (this.count('fish') < KINDS.fish.max) {
       const a = Math.random() * Math.PI * 2, d = rand(...FISH_SPAWN);
@@ -133,6 +136,20 @@ export class Creatures {
     }
   }
 
+  /** The people of each village near the player: one for each house, coming out on the step outside their door. */
+  trySpawnVillagers(world, player) {
+    for (const v of world.generator.villages.villagesNear(player.x, player.z, VILLAGE_NEAR)) {
+      const id = `${v.cx},${v.cz}`;
+      if (this.villagesOut.has(id) || Math.hypot(v.cx - player.x, v.cz - player.z) > VILLAGE_NEAR || !world.isAreaLoaded(v.cx, v.cz, 2)) continue;
+      this.villagesOut.add(id);
+      for (const h of v.houses) {
+        const [x, z] = h.outside;
+        const c = this.add('villager', x + 0.5, h.y + 1, z + 0.5, { colours: VILLAGER_CLOTHES[h.job], job: h.job, home: h, village: v });
+        c.state = 'idle'; c.timer = rand(0.5, 3);
+      }
+    }
+  }
+
   overlapsSolid(c, world) {
     const [w, h] = c.k.size, half = w / 2;
     for (let bx = Math.floor(c.x - half); bx <= Math.floor(c.x + half); bx++) for (let by = Math.floor(c.y); by <= Math.floor(c.y + h); by++)
@@ -154,8 +171,12 @@ export class Creatures {
     this.schools = this.schools.filter(s => this.list.some(c => c.school === s));
     for (const c of this.list.slice()) {
       const far = Math.hypot(c.x - player.x, c.z - player.z);
-      const keep = c.kind === 'fish' ? FISH_KEEP : c.k.night ? HOSTILE_KEEP : LAND_KEEP;
-      if (far > keep || !world.isAreaLoaded(c.x, c.z, 0)) { this.remove(c); continue; }
+      const keep = c.kind === 'fish' ? FISH_KEEP : c.k.night ? HOSTILE_KEEP : c.village ? VILLAGE_KEEP : LAND_KEEP;
+      if (far > keep || !world.isAreaLoaded(c.x, c.z, 0)) {
+        this.remove(c);
+        if (c.village && !this.list.some(o => o.village === c.village)) this.villagesOut.delete(`${c.village.cx},${c.village.cz}`);
+        continue;
+      }
       // night creatures under the open sky leave once the sun is up (out of sight, or after a while anyway)
       if (c.k.night && daylight > 0.5 && (world.lighting.get(Math.floor(c.x), Math.floor(c.y + 0.5), Math.floor(c.z)) >> 4) >= 12) {
         c.dayTime += dt;
@@ -163,6 +184,7 @@ export class Creatures {
       }
       if (c.k.behaviour === 'swimmer') this.swim(c, dt, world, player);
       else if (c.k.behaviour === 'flyer') this.fly(c, dt, world, player, events);
+      else if (c.k.behaviour === 'villager') this.live(c, dt, world, player, daylight);
       else this.think(c, dt, world, player, events);
       this.draw(c, dt, brightness(c.x, c.y + c.k.size[1] / 2, c.z));
     }
@@ -277,6 +299,37 @@ export class Creatures {
     if (d > v) { s.x += dx / d * v; s.y += dy / d * v; s.z += dz / d * v; } else s.goal = null;
   }
 
+  /**
+   * A villager's day: wander about the village (round the plaza and their own house), stopping to stand now and then; turn to
+   * face a player who stands close; at night, walk to the step outside their door and then inside.
+   */
+  live(c, dt, world, player, daylight) {
+    const h = c.home, v = c.village, k = c.k;
+    c.timer -= dt;
+    const pd = Math.hypot(player.x - c.x, player.z - c.z);
+    let dir = null, speed = 0;
+    if (daylight < 0.3) {                                                   // night: home
+      const atStep = Math.hypot(h.outside[0] + 0.5 - c.x, h.outside[1] + 0.5 - c.z) < 1.2;
+      const goal = c.indoors || atStep ? [h.inside[0] + 0.5, h.inside[2] + 0.5] : [h.outside[0] + 0.5, h.outside[1] + 0.5];
+      if (atStep) c.indoors = true;
+      const gx = goal[0] - c.x, gz = goal[1] - c.z, gd = Math.hypot(gx, gz);
+      if (gd > 0.5) { dir = [gx / gd, gz / gd]; speed = k.speed; }
+    } else {
+      c.indoors = false;
+      if (pd < 3 && c.state !== 'walk') {                                    // someone to talk to: face them
+        c.yaw = turnTowards(c.yaw, Math.atan2(-(player.x - c.x), -(player.z - c.z)), dt * 5);
+      } else if (c.state === 'walk' && c.target) {
+        const tx = c.target[0] - c.x, tz = c.target[1] - c.z, td = Math.hypot(tx, tz);
+        if (td < 0.7 || c.timer <= 0) { c.state = 'idle'; c.timer = rand(2, 7); }
+        else { dir = [tx / td, tz / td]; speed = k.speed; }
+      } else if (c.timer <= 0) {
+        const nearHome = Math.random() < 0.5, ax = nearHome ? h.outside[0] : v.cx, az = nearHome ? h.outside[1] : v.cz;
+        c.target = [ax + rand(-6, 6) + 0.5, az + rand(-6, 6) + 0.5]; c.state = 'walk'; c.timer = rand(5, 10);
+      }
+    }
+    this.walk(c, dt, world, dir, speed);
+  }
+
   /** A flyer (bat): flits about near where it came from; hunting, it darts at the player's head. */
   fly(c, dt, world, player, events) {
     const k = c.k, hx = player.x - c.x, hy = player.y + 1.4 - c.y, hz = player.z - c.z, dist = Math.hypot(hx, hy, hz);
@@ -348,11 +401,12 @@ export class Creatures {
 
   // ---- being hit ----
 
-  /** The creature a ray from origin along dir (unit) meets first within maxDistance: { creature, distance } or null. */
-  hitTest(origin, dir, maxDistance) {
+  /** The creature a ray from origin along dir (unit) meets first within maxDistance: { creature, distance } or null.
+  *  Villagers (who cannot be hurt) are only found with includeAll, for talking to them. */
+  hitTest(origin, dir, maxDistance, includeAll = false) {
     let best = null;
     for (const c of this.list) {
-      if (c.k.health === Infinity) continue;
+      if (c.k.health === Infinity && !(includeAll && c.kind === 'villager')) continue;
       const [w, h] = c.k.size, half = w / 2 + 0.1;
       const t = rayBox(origin, dir, [c.x - half, c.y, c.z - half], [c.x + half, c.y + h + 0.1, c.z + half]);
       if (t !== null && t <= maxDistance && (!best || t < best.distance)) best = { creature: c, distance: t };

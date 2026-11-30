@@ -1148,5 +1148,5 @@ DONE  TAVERNS, NOTICE BOARDS AND WORK (rebuild), as in the first version:
         jobs at once.
       - The inventory has a WORK TAB: each job, what to do (with the den's direction and distance from where you stand), and the
         days left. Work and the day are saved with the world.
-      Test: tests2/quests.py. Pictures: proof/rebuild_notice_board.png, proof/rebuild_work_tab.png, proof/rebuild_tavern.png.
+      Test: tests2/quests.py. All 19 rebuild tests pass. Pictures: proof/rebuild_notice_board.png, proof/rebuild_work_tab.png, proof/rebuild_tavern.png.
       Next for villages: roads and signposts between villages, then the extra crops.
